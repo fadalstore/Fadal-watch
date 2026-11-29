@@ -2832,6 +2832,10 @@ void kernel_main(void) {
                 write_u32(network_status.firewall_audit_count);
                 kernel_write("/");
                 write_u32(network_status.firewall_denied_count);
+                kernel_write("; firewall-rules/matches=");
+                write_u32(network_status.firewall_rule_count);
+                kernel_write("/");
+                write_u32(network_status.firewall_match_count);
                 kernel_write(network_status.firewall_mode == FNET_FIREWALL_AUDIT_ONLY ?
                     "; firewall=audit-only\n" : "; firewall=native-enforcement\n");
             }

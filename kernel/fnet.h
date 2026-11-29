@@ -15,6 +15,26 @@ enum fnet_firewall_direction {
     FNET_FIREWALL_EGRESS = 1
 };
 
+enum fnet_firewall_action {
+    FNET_FIREWALL_ALLOW = 0,
+    FNET_FIREWALL_DENY = 1
+};
+
+#define FNET_FIREWALL_MAX_RULES 4
+
+typedef struct {
+    fnet_u8 direction;
+    fnet_u8 protocol;
+    fnet_u8 action;
+    fnet_u8 reserved;
+    fnet_u32 local_ip;
+    fnet_u32 local_ip_mask;
+    fnet_u32 remote_ip;
+    fnet_u32 remote_ip_mask;
+    fnet_u16 local_port;
+    fnet_u16 remote_port;
+} fnet_firewall_rule;
+
 typedef struct {
     fnet_u8 ready;
     fnet_u8 dhcp_bound;
@@ -28,6 +48,9 @@ typedef struct {
     fnet_u32 ipv4_drop_count;
     fnet_u32 firewall_audit_count;
     fnet_u32 firewall_denied_count;
+    fnet_u8 firewall_rule_count;
+    fnet_u8 firewall_match_count;
+    fnet_u8 firewall_reserved[2];
 } fnet_network_status;
 
 typedef struct {
@@ -42,6 +65,7 @@ typedef struct {
 
 fnet_u8 fnet_init(void);
 fnet_u8 fnet_get_status(fnet_network_status *status);
+fnet_u8 fnet_firewall_get_rule(fnet_u8 index, fnet_firewall_rule *rule);
 fnet_u8 fnet_self_test(void);
 fnet_u32 fnet_arp_probe(fnet_u32 target_ip);
 fnet_u8 fnet_arp_receive(const fnet_u8 *frame, fnet_u32 length);

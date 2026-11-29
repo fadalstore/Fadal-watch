@@ -40,6 +40,8 @@ static fnet_u8 arp_cache_valid[FNET_ARP_CACHE_SIZE];
 static fnet_u8 arp_cache_next;
 static fnet_u32 ipv4_rx_count;
 static fnet_u32 ipv4_drop_count;
+static fnet_u32 firewall_audit_count;
+static fnet_u32 firewall_denied_count;
 struct fnet_udp_socket {
     fnet_u8 valid;
     fnet_u16 port;
@@ -92,6 +94,8 @@ static void arp_cache_clear(void) {
     arp_cache_next = 0;
     ipv4_rx_count = 0;
     ipv4_drop_count = 0;
+    firewall_audit_count = 0;
+    firewall_denied_count = 0;
     dhcp_bound = 0;
     dns_server_ip = 0;
     for (fnet_u32 index = 0; index < FNET_UDP_SOCKET_COUNT; index++) {
@@ -146,6 +150,14 @@ fnet_u8 fnet_get_status(fnet_network_status *status) {
     status->dns_server_ip = dns_server_ip;
     status->ipv4_rx_count = ipv4_rx_count;
     status->ipv4_drop_count = ipv4_drop_count;
+    status->firewall_audit_count = firewall_audit_count;
+    status->firewall_denied_count = firewall_denied_count;
+    return 1;
+}
+static fnet_u8 fnet_firewall_audit(fnet_u8 direction, fnet_u8 protocol) {
+    (void)direction;
+    (void)protocol;
+    firewall_audit_count++;
     return 1;
 }
 fnet_u32 fnet_arp_probe(fnet_u32 target_ip) {
@@ -159,6 +171,7 @@ fnet_u32 fnet_arp_probe(fnet_u32 target_ip) {
     for (fnet_u32 index = 0; index < 10; index++) frame[32 + index] = 0;
     put32(frame + 38, target_ip);
     for (fnet_u32 index = 42; index < 60; index++) frame[index] = 0;
+    if (!fnet_firewall_audit(FNET_FIREWALL_EGRESS, 0)) return 0;
     return rtl8139_tx(frame, 60);
 }
 fnet_u8 fnet_arp_receive(const fnet_u8 *frame, fnet_u32 length) {
@@ -202,6 +215,7 @@ fnet_u8 fnet_ipv4_receive(const fnet_u8 *frame, fnet_u32 length) {
         ipv4_drop_count++;
         return FNET_IPV4_NOT_LOCAL;
     }
+    if (!fnet_firewall_audit(FNET_FIREWALL_INGRESS, header[9])) return FNET_IPV4_NOT_LOCAL;
     ipv4_rx_count++;
     return FNET_IPV4_LOCAL;
 }
@@ -298,6 +312,7 @@ fnet_u32 fnet_udp_send(fnet_u32 destination_ip, fnet_u16 source_port,
     fnet_u32 wire_length = 14 + 20 + udp_length;
     if (wire_length < 60) wire_length = 60;
     for (fnet_u32 byte = 14 + 20 + udp_length; byte < wire_length; byte++) frame[byte] = 0;
+    if (!fnet_firewall_audit(FNET_FIREWALL_EGRESS, IPV4_UDP)) return 0;
     return rtl8139_tx(frame, wire_length);
 }
 static fnet_u16 tcp_checksum(fnet_u32 source_ip, fnet_u32 destination_ip,
@@ -415,6 +430,7 @@ static fnet_u32 fnet_tcp_segment(fnet_u32 destination_ip, fnet_u16 source_port,
     put32(frame + 38, sequence); put32(frame + 42, acknowledgment);
     frame[46] = 0x50; frame[47] = flags; put16(frame + 48, tcp_receive_window()); put16(frame + 50, 0);
     put16(frame + 52, 0); put16(frame + 50, tcp_checksum(local_ip, destination_ip, frame + 34, 20));
+    if (!fnet_firewall_audit(FNET_FIREWALL_EGRESS, IPV4_TCP)) return 0;
     return rtl8139_tx(frame, 60);
 }
 fnet_u8 fnet_tcp_connect(fnet_u32 destination_ip, fnet_u16 destination_port, fnet_u16 local_port) {
@@ -690,6 +706,7 @@ fnet_u32 fnet_dhcp_discover(void) {
     dhcp[240] = 53; dhcp[241] = 1; dhcp[242] = 1;
     dhcp[243] = 55; dhcp[244] = 3; dhcp[245] = 1; dhcp[246] = 3; dhcp[247] = 6;
     dhcp[248] = 255;
+    if (!fnet_firewall_audit(FNET_FIREWALL_EGRESS, IPV4_UDP)) return 0;
     return rtl8139_tx(frame, 14 + 20 + 8 + dhcp_length);
 }
 fnet_u8 fnet_dhcp_receive(const fnet_u8 *frame, fnet_u32 length) {

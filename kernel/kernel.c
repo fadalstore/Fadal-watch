@@ -2828,6 +2828,10 @@ void kernel_main(void) {
                 write_u32(network_status.ipv4_rx_count);
                 kernel_write("/");
                 write_u32(network_status.ipv4_drop_count);
+                kernel_write("; firewall-audit/denied=");
+                write_u32(network_status.firewall_audit_count);
+                kernel_write("/");
+                write_u32(network_status.firewall_denied_count);
                 kernel_write(network_status.firewall_mode == FNET_FIREWALL_AUDIT_ONLY ?
                     "; firewall=audit-only\n" : "; firewall=native-enforcement\n");
             }

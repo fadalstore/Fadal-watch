@@ -10,6 +10,11 @@ enum fnet_firewall_mode {
     FNET_FIREWALL_NATIVE_ENFORCEMENT = 1
 };
 
+enum fnet_firewall_direction {
+    FNET_FIREWALL_INGRESS = 0,
+    FNET_FIREWALL_EGRESS = 1
+};
+
 typedef struct {
     fnet_u8 ready;
     fnet_u8 dhcp_bound;
@@ -21,6 +26,8 @@ typedef struct {
     fnet_u32 dns_server_ip;
     fnet_u32 ipv4_rx_count;
     fnet_u32 ipv4_drop_count;
+    fnet_u32 firewall_audit_count;
+    fnet_u32 firewall_denied_count;
 } fnet_network_status;
 
 typedef struct {

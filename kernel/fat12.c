@@ -236,6 +236,7 @@ fat12_u32 fat12_list_root(char *output, fat12_u32 capacity) {
 
 fat12_u32 fat12_write_file(const char *name, const fat12_u8 *data, fat12_u32 size) {
     fat12_u8 short_name[11];
+    fat12_u8 replacing = 0;
     if (!mounted || !make_short_name(name, short_name) || size > (FAT12_MAX_CLUSTER - 1) * FAT12_SECTOR_SIZE) {
         return 0;
     }
@@ -248,6 +249,15 @@ fat12_u32 fat12_write_file(const char *name, const fat12_u8 *data, fat12_u32 siz
     }
     for (fat12_u32 index = 0; index < FAT12_ROOT_ENTRIES; index++) {
         struct fat12_dirent *candidate = (struct fat12_dirent *)(volume + root_offset + index * sizeof(struct fat12_dirent));
+        fat12_u8 same_name = 1;
+        for (fat12_u32 byte = 0; byte < sizeof(short_name); byte++) {
+            if (candidate->name[byte] != short_name[byte]) same_name = 0;
+        }
+        if (candidate->name[0] != 0x00 && candidate->name[0] != 0xe5 && same_name) {
+            entry_slot = candidate;
+            replacing = 1;
+            break;
+        }
         if (candidate->name[0] == 0x00 || candidate->name[0] == 0xe5) {
             entry_slot = candidate;
             break;
@@ -256,6 +266,16 @@ fat12_u32 fat12_write_file(const char *name, const fat12_u8 *data, fat12_u32 siz
     if (entry_slot == (struct fat12_dirent *)0) {
         slab_free(&fat12_dirent_slab_cache, entry);
         return 0;
+    }
+
+    if (replacing) {
+        fat12_u16 cluster = entry_slot->first_cluster;
+        while (cluster >= 2 && cluster <= FAT12_MAX_CLUSTER) {
+            fat12_u16 next = fat_get(fat, cluster);
+            fat_set(fat, cluster, FAT12_FREE);
+            if (next >= FAT12_EOC) break;
+            cluster = next;
+        }
     }
 
     fat12_u32 clusters_needed = (size + FAT12_SECTOR_SIZE - 1) / FAT12_SECTOR_SIZE;
@@ -295,7 +315,7 @@ fat12_u32 fat12_write_file(const char *name, const fat12_u8 *data, fat12_u32 siz
     entry->size = size;
     copy_bytes((fat12_u8 *)entry_slot, (const fat12_u8 *)entry, sizeof(struct fat12_dirent));
     slab_free(&fat12_dirent_slab_cache, entry);
-    root_entries++;
+    if (!replacing) root_entries++;
     last_allocated_clusters = clusters_needed;
     return clusters_needed;
 }

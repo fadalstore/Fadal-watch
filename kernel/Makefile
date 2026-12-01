@@ -37,7 +37,7 @@ $(OUT)/boot.o: boot.S $(OUT)/kernel.bin | $(OUT)
 		--defsym KERNEL_SECTORS=$$sectors -o $@ $<; \
 	echo "BIOS boot sector embeds $$sectors kernel sectors (maximum $(KERNEL_MAX_SECTORS))"
 
-$(OUT)/kernel.o: kernel.c fat12.h ata.h ramdisk.h slab.h vfs.h rtl8139.h fnet.h gitpack.h http.h identity.h auth.h fsh_probe_abi.h | $(OUT)
+$(OUT)/kernel.o: kernel.c fat12.h ata.h ramdisk.h slab.h vfs.h rtl8139.h fnet.h gitpack.h http.h identity.h auth.h fadalpkg.h fsh_probe_abi.h | $(OUT)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(OUT)/fat12.o: fat12.c fat12.h | $(OUT)
@@ -60,6 +60,9 @@ $(OUT)/slab.o: slab.c slab.h | $(OUT)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(OUT)/vfs.o: vfs.c vfs.h fat12.h ramfs.h | $(OUT)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(OUT)/fadalpkg.o: fadalpkg.c fadalpkg.h vfs.h | $(OUT)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(OUT)/ramfs.o: ramfs.c ramfs.h ramdisk.h vfs.h | $(OUT)
@@ -103,8 +106,8 @@ $(OUT)/fsh_blob.o: $(OUT)/fsh.bin
 $(OUT)/interrupts.o: interrupts.S kernel.c | $(OUT)
 	$(AS) --32 -o $@ $<
 
-$(OUT)/kernel.elf: $(OUT)/kernel.o $(OUT)/fat12.o $(OUT)/ata.o $(OUT)/ramdisk.o $(OUT)/ramfs.o $(OUT)/fscan.o $(OUT)/rtl8139.o $(OUT)/fnet.o $(OUT)/gitpack.o $(OUT)/http.o $(OUT)/auth.o $(OUT)/slab.o $(OUT)/vfs.o $(OUT)/fsh_blob.o $(OUT)/interrupts.o linker.ld
-	$(LD) $(LDFLAGS) -o $@ $(OUT)/kernel.o $(OUT)/fat12.o $(OUT)/ata.o $(OUT)/ramdisk.o $(OUT)/ramfs.o $(OUT)/fscan.o $(OUT)/rtl8139.o $(OUT)/fnet.o $(OUT)/gitpack.o $(OUT)/http.o $(OUT)/auth.o $(OUT)/slab.o $(OUT)/vfs.o $(OUT)/fsh_blob.o $(OUT)/interrupts.o
+$(OUT)/kernel.elf: $(OUT)/kernel.o $(OUT)/fat12.o $(OUT)/ata.o $(OUT)/ramdisk.o $(OUT)/ramfs.o $(OUT)/fscan.o $(OUT)/rtl8139.o $(OUT)/fnet.o $(OUT)/gitpack.o $(OUT)/http.o $(OUT)/auth.o $(OUT)/slab.o $(OUT)/vfs.o $(OUT)/fadalpkg.o $(OUT)/fsh_blob.o $(OUT)/interrupts.o linker.ld
+	$(LD) $(LDFLAGS) -o $@ $(OUT)/kernel.o $(OUT)/fat12.o $(OUT)/ata.o $(OUT)/ramdisk.o $(OUT)/ramfs.o $(OUT)/fscan.o $(OUT)/rtl8139.o $(OUT)/fnet.o $(OUT)/gitpack.o $(OUT)/http.o $(OUT)/auth.o $(OUT)/slab.o $(OUT)/vfs.o $(OUT)/fadalpkg.o $(OUT)/fsh_blob.o $(OUT)/interrupts.o
 
 phase1b-objects: $(OUT)/blockdev.o $(OUT)/fadalfs.o
 	@echo "FadalFS Phase 1B objects compiled: $^"
@@ -149,8 +152,8 @@ check: clean independence $(OUT)/fadal-kernel.img
 		@grep -q "memory: process slab exhausted cleanly at 8 objects" $(OUT)/smoke.log
 		@grep -q "memory: heap stress passed (30 blocks; allocator limit verified)" $(OUT)/smoke.log
 		@grep -Eq "filesystem: FAT12 formatted; KERNEL.TXT written|vfs: FAT12 backend mounted; root directory recognized" $(OUT)/smoke.log
-		@grep -q "vfs: FAT12 backend mounted; root directory recognized (2 entries)" $(OUT)/smoke.log
-					@grep -Eq "filesystem: allocated clusters (3; free clusters 56|4; free clusters 55|5; free clusters 54|8; free clusters 51)|filesystem: mounted KERNEL.TXT verified" $(OUT)/smoke.log
+			@grep -Eq "vfs: FAT12 backend mounted; root directory recognized \([23] entries\)" $(OUT)/smoke.log
+			@grep -Eq "filesystem: allocated clusters (3; free clusters 56|4; free clusters 55|5; free clusters 54|8; free clusters 51|9; free clusters 50)|filesystem: mounted KERNEL.TXT verified" $(OUT)/smoke.log
 	@grep -Eq "disk: ATA LBA28 persisted FAT12 volume|disk: FAT12 remount read-only verification passed" $(OUT)/smoke.log
 	@grep -Eq "disk: ATA sector cache served read-back|disk: ATA primary-master IDENTIFY passed" $(OUT)/smoke.log
 		@grep -Eq "filesystem: ATA read-back verified KERNEL.TXT|filesystem: mounted KERNEL.TXT verified" $(OUT)/smoke.log

@@ -40,6 +40,9 @@ extern void fsh_ring3_write_probe(void);
 #define SYSCALL_GET_ROLE 33
 #define SYSCALL_SET_TTY_ECHO 34
 #define SYSCALL_GET_NETWORK 35
+#define SYSCALL_PACKAGE_INSTALLED 36
+#define SYSCALL_PACKAGE_INSTALL_FNET 37
+#define SYSCALL_PACKAGE_LIST 38
 
 static u32 fsh_syscall3(u32 number, u32 first, u32 second, u32 third) {
     u32 result;
@@ -206,10 +209,8 @@ static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
     static const char unknown[] = "unknown command; try help\n";
     static const char github[] = "GitHub: fadalstore/Fadal-watch\n";
     static const char fadal_help[] = "fadal: repo list search install\n";
-    static const char fadal_repo[] = "repo: Fadal-watch\n";
-    static const char fadal_list[] = "packages: fnet-utils\n";
+    static const char fadal_repo[] = "repo\n";
     static const char fadal_search[] = "no match\n";
-    static const char fadal_install_usage[] = "install NAME\n";
     static const char fadal_install_rejected[] = "native manifest required\n";
     static const char fadal_nmap_unavailable[] = "nmap unavailable\n";
     static const char fadal_fnet_installed[] = "fnet-utils installed\n";
@@ -260,17 +261,24 @@ static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
     } else if (fsh_equal(line, length, "fadal repo")) {
         fsh_write(fadal_repo);
     } else if (fsh_equal(line, length, "fadal list")) {
-        fsh_write(fadal_list);
+        char packages[64];
+        u32 count = fsh_syscall3(SYSCALL_PACKAGE_LIST, (u32)packages, sizeof(packages), 0);
+        if (count != 0xffffffff && count != 0) fsh_write_bytes(packages, count);
+        else fsh_write(fadal_install_rejected);
     } else if (fsh_prefix(line, length, "fadal search ", &argument_offset)) {
         (void)argument_offset;
         fsh_write(fadal_search);
     } else if (fsh_equal(line, length, "fadal install")) {
-        fsh_write(fadal_install_usage);
+        fsh_write(fadal_install_rejected);
     } else if (fsh_equal(line, length, "fadal install nmap")) {
         fsh_write(fadal_nmap_unavailable);
     } else if (fsh_equal(line, length, "fadal install fnet-utils")) {
-        state->fnet_utils_installed = 1;
-        fsh_write(fadal_fnet_installed);
+        if (fsh_syscall3(SYSCALL_PACKAGE_INSTALL_FNET, 0, 0, 0) == 0) {
+            state->fnet_utils_installed = 1;
+            fsh_write(fadal_fnet_installed);
+        } else {
+            fsh_write(fnet_utils_missing);
+        }
     } else if (fsh_equal(line, length, "fnet-utils status")) {
         fsh_fnet_utils_status(state);
     } else if (fsh_equal(line, length, "fnet-utils")) {
@@ -333,6 +341,7 @@ void fsh_entry(void) {
     u32 child_status = 0;
     struct fsh_state state = {0};
     u8 prompt_pending = 1;
+    state.fnet_utils_installed = fsh_syscall3(SYSCALL_PACKAGE_INSTALLED, 0, 0, 0) ? 1 : 0;
     if (fsh_syscall3(SYSCALL_GET_PID, 0, 0, 0) == FSH_PROBE_INIT_PID) {
         fsh_ring3_write_probe();
     }

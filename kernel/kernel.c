@@ -11,6 +11,7 @@
 #include "http.h"
 #include "identity.h"
 #include "auth.h"
+#include "fadalpkg.h"
 #include "fsh_probe_abi.h"
 
 typedef unsigned char u8;
@@ -94,6 +95,9 @@ extern void kernel_write_protect_probe_resume(void);
 #define SYSCALL_GET_ROLE 33
 #define SYSCALL_SET_TTY_ECHO 34
 #define SYSCALL_GET_NETWORK 35
+#define SYSCALL_PACKAGE_INSTALLED 36
+#define SYSCALL_PACKAGE_INSTALL_FNET 37
+#define SYSCALL_PACKAGE_LIST 38
 #define LAPIC_BASE 0xfee00000
 #define MAX_PROCESSES 8
 #define PROCESS_UNUSED 0
@@ -2330,6 +2334,19 @@ void syscall_interrupt_handler(struct syscall_frame *frame) {
             get_network_reported = 1;
             serial_write("syscall: getnetwork dispatch; native FNet status copied out\n");
         }
+    } else if (frame->eax == SYSCALL_PACKAGE_INSTALLED) {
+        frame->eax = fadalpkg_is_installed("fnet-utils", 10) ? 1 : 0;
+    } else if (frame->eax == SYSCALL_PACKAGE_INSTALL_FNET) {
+        frame->eax = fadalpkg_install_fnet_utils() ? 0 : 0xffffffff;
+        if (frame->eax == 0) {
+            ata_write_sectors(FAT12_DISK_LBA, fat12_volume(), fat12_volume_sectors());
+        }
+    } else if (frame->eax == SYSCALL_PACKAGE_LIST) {
+        if (user_range_writable(frame->ebx, frame->ecx)) {
+            frame->eax = fadalpkg_list((char *)frame->ebx, frame->ecx);
+        } else {
+            frame->eax = 0xffffffff;
+        }
     } else if (frame->eax == SYSCALL_SLEEP) {
         u32 slot = process_slot_for_pid(current_pid);
         if (frame->ebx == 0) {
@@ -2713,6 +2730,12 @@ void kernel_main(void) {
         kernel_write("vfs: FAT12 backend mounted; root directory recognized (");
         write_u32(vfs_root_entries());
         kernel_write(" entries)\n");
+    }
+    if (fadalpkg_init()) {
+        ata_write_sectors(FAT12_DISK_LBA, fat12_volume(), fat12_volume_sectors());
+        kernel_write("packages: persistent database online; manifest trust envelope ready\n");
+    } else {
+        kernel_write("packages: persistent database unavailable; package installs fail closed\n");
     }
     if (fscan_audit() == FSCAN_ALL_OK) {
         kernel_write("security: FScan audit passed; loopback-only boundary verified\n");

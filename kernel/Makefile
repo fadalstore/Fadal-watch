@@ -171,7 +171,7 @@ check: clean independence $(OUT)/fadal-kernel.img
 				@grep -q "shell: FSH disk executable selected" $(OUT)/smoke.log
 				@grep -q "Fadal TTY ready; FSH.BIN owns user shell" $(OUT)/smoke.log
 				@grep -q "fsh: disk executable online" $(OUT)/smoke.log
-						@grep -q "commands: help login passwd whoami mount ls cat stat fscan github KERNEL.TXT exit" $(OUT)/smoke.log
+					@grep -q "commands: help login passwd whoami mount ls cat stat fscan github fadal KERNEL.TXT exit" $(OUT)/smoke.log
 					@grep -q "syscall: stat dispatch; metadata copyout validated" $(OUT)/smoke.log
 					@grep -q "syscall: seek dispatch; file offset validated" $(OUT)/smoke.log
 							@grep -q "syscall: wait dispatch; child status validated" $(OUT)/smoke.log

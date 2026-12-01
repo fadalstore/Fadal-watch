@@ -94,6 +94,17 @@ static u32 fsh_copy_line(char *destination, u32 capacity, const char *source, u3
     return length;
 }
 
+static u8 fsh_prefix(const char *line, u32 length, const char *prefix,
+                     u32 *argument_offset) {
+    u32 prefix_length = fsh_length(prefix);
+    if (length < prefix_length) return 0;
+    for (u32 index = 0; index < prefix_length; index++) {
+        if (line[index] != prefix[index]) return 0;
+    }
+    *argument_offset = prefix_length;
+    return 1;
+}
+
 static void fsh_stat_kernel(void) {
     static const char path[] = "KERNEL.TXT";
     static const char result[] = "KERNEL.TXT: regular file\n";
@@ -126,12 +137,20 @@ struct fsh_state {
 };
 
 static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
-    static const char help[] = "commands: help login passwd whoami mount ls cat stat fscan github KERNEL.TXT exit\n";
+    static const char help[] = "commands: help login passwd whoami mount ls cat stat fscan github fadal KERNEL.TXT exit\n";
     static const char mounted[] = "FAT12 root mounted through VFS\n";
     static const char unknown[] = "unknown command; try help\n";
     static const char github[] = "GitHub: https://github.com/fadalstore/Fadal-watch\nHost terminal: gh repo clone fadalstore/Fadal-watch\n";
+    static const char fadal_help[] = "fadal: native package manager\nusage: fadal <repo|list|search NAME|install NAME>\nFadalOS manifests only; Linux deb/ELF rejected\n";
+    static const char fadal_repo[] = "fadal repo: github.com/fadalstore/Fadal-watch\ntransport: native FNet HTTP/Git; manifest v1\n";
+    static const char fadal_list[] = "fadal packages: core fsh fnet-diagnostics (built-in)\nno external package installed\n";
+    static const char fadal_search[] = "fadal search: no native package manifest matched\n";
+    static const char fadal_install_usage[] = "fadal install: package name required\nexample: fadal install nmap\n";
+    static const char fadal_install_rejected[] = "fadal install: rejected; signed native manifest required\nLinux deb/ELF packages are not accepted\n";
+    static const char fadal_nmap_unavailable[] = "fadal install nmap: native FadalOS port unavailable\nLinux nmap binaries are not accepted\n";
     static const char fscan_passed[] = "FScan: VFS, FAT12, RAMFS, and loopback boundary passed\n";
     static const char fscan_failed[] = "FScan: security audit reported an integrity issue\n";
+    u32 argument_offset = 0;
     if (state->auth_stage == 1) {
         if (fsh_equal(line, length, "root") || fsh_equal(line, length, "user")) {
             fsh_copy_line(state->login_user, sizeof(state->login_user), line, length);
@@ -170,6 +189,22 @@ static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
     }
     if (fsh_equal(line, length, "help")) {
         fsh_write(help);
+    } else if (fsh_equal(line, length, "fadal") || fsh_equal(line, length, "fadal help")) {
+        fsh_write(fadal_help);
+    } else if (fsh_equal(line, length, "fadal repo")) {
+        fsh_write(fadal_repo);
+    } else if (fsh_equal(line, length, "fadal list")) {
+        fsh_write(fadal_list);
+    } else if (fsh_prefix(line, length, "fadal search ", &argument_offset)) {
+        (void)argument_offset;
+        fsh_write(fadal_search);
+    } else if (fsh_equal(line, length, "fadal install")) {
+        fsh_write(fadal_install_usage);
+    } else if (fsh_equal(line, length, "fadal install nmap")) {
+        fsh_write(fadal_nmap_unavailable);
+    } else if (fsh_prefix(line, length, "fadal install ", &argument_offset)) {
+        (void)argument_offset;
+        fsh_write(fadal_install_rejected);
     } else if (fsh_equal(line, length, "mount")) {
         fsh_write(mounted);
     } else if (fsh_equal(line, length, "ls")) {

@@ -93,6 +93,7 @@ extern void kernel_write_protect_probe_resume(void);
 #define SYSCALL_CHANGE_PASSWORD 32
 #define SYSCALL_GET_ROLE 33
 #define SYSCALL_SET_TTY_ECHO 34
+#define SYSCALL_GET_NETWORK 35
 #define LAPIC_BASE 0xfee00000
 #define MAX_PROCESSES 8
 #define PROCESS_UNUSED 0
@@ -151,6 +152,7 @@ static volatile u8 get_fs_reported;
 static volatile u8 get_log_reported;
 static volatile u8 get_ramdisk_reported;
 static volatile u8 get_security_reported;
+static volatile u8 get_network_reported;
 static volatile u8 getuid_reported;
 static volatile u8 getgid_reported;
 static volatile u8 getcaps_reported;
@@ -2316,6 +2318,17 @@ void syscall_interrupt_handler(struct syscall_frame *frame) {
         if (!get_security_reported) {
             get_security_reported = 1;
             serial_write("syscall: getsecurity dispatch; FScan audit returned\n");
+        }
+    } else if (frame->eax == SYSCALL_GET_NETWORK) {
+        fnet_network_status *status = (fnet_network_status *)frame->ebx;
+        if (user_range_writable(frame->ebx, sizeof(*status))) {
+            frame->eax = fnet_get_status(status) ? 0 : 0xffffffff;
+        } else {
+            frame->eax = 0xffffffff;
+        }
+        if (!get_network_reported) {
+            get_network_reported = 1;
+            serial_write("syscall: getnetwork dispatch; native FNet status copied out\n");
         }
     } else if (frame->eax == SYSCALL_SLEEP) {
         u32 slot = process_slot_for_pid(current_pid);

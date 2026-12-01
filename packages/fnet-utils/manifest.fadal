@@ -1,0 +1,7 @@
+name = fnet-utils
+version = 0.1.0
+format = fadal-native-v1
+entry = fnet-utils status
+requires = kernel.network-status>=1
+payload = builtin:fsh-extension
+policy = native-only

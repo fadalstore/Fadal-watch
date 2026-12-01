@@ -39,6 +39,7 @@ extern void fsh_ring3_write_probe(void);
 #define SYSCALL_CHANGE_PASSWORD 32
 #define SYSCALL_GET_ROLE 33
 #define SYSCALL_SET_TTY_ECHO 34
+#define SYSCALL_GET_NETWORK 35
 
 static u32 fsh_syscall3(u32 number, u32 first, u32 second, u32 third) {
     u32 result;
@@ -87,6 +88,20 @@ static void fsh_write(const char *text) {
 static void fsh_write_bytes(const char *text, u32 length) {
     fsh_syscall3(SYSCALL_WRITE, (u32)text, length, 1);
 }
+static void fsh_append(char *output, u32 *length, u32 capacity, const char *text) {
+    while (text[0] != '\0' && *length + 1 < capacity) {
+        output[(*length)++] = text[0]; text++;
+    }
+}
+static void fsh_append_u32(char *output, u32 *length, u32 capacity, u32 value) {
+    char digits[11];
+    u32 count = 0;
+    if (value == 0) { output[(*length)++] = '0'; return; }
+    while (value != 0 && count < sizeof(digits)) {
+        digits[count++] = (char)('0' + (value % 10)); value /= 10;
+    }
+    while (count != 0 && *length + 1 < capacity) output[(*length)++] = digits[--count];
+}
 static u32 fsh_copy_line(char *destination, u32 capacity, const char *source, u32 length) {
     if (length >= capacity) return 0;
     for (u32 index = 0; index < length; index++) destination[index] = source[index];
@@ -132,24 +147,75 @@ static u32 fsh_list_root(char *output, u32 capacity) {
 
 struct fsh_state {
     u32 auth_stage;
+    u8 fnet_utils_installed;
     char login_user[8];
     char old_password[32];
 };
 
+struct fnet_utils_status {
+    u8 ready;
+    u8 dhcp_bound;
+    u8 firewall_mode;
+    u8 reserved;
+    u32 local_ip;
+    u32 gateway_ip;
+    u32 netmask;
+    u32 dns_server_ip;
+    u32 ipv4_rx_count;
+    u32 ipv4_drop_count;
+    u32 firewall_audit_count;
+    u32 firewall_denied_count;
+    u8 firewall_rule_count;
+    u8 firewall_match_count;
+    u8 firewall_reserved[2];
+};
+
+static void fsh_fnet_utils_status(struct fsh_state *state) {
+    struct fnet_utils_status status;
+    char output[128];
+    u32 length = 0;
+    if (!state->fnet_utils_installed) {
+        fsh_write("fnet-utils: not installed; run fadal install fnet-utils\n");
+        return;
+    }
+    if (fsh_syscall3(SYSCALL_GET_NETWORK, (u32)&status, sizeof(status), 0) != 0) {
+        fsh_write("fnet-utils: native status unavailable\n");
+        return;
+    }
+    fsh_append(output, &length, sizeof(output), "fnet-utils r/d/x/a/m=");
+    fsh_append_u32(output, &length, sizeof(output), status.ready);
+    fsh_append(output, &length, sizeof(output), "/");
+    fsh_append_u32(output, &length, sizeof(output), status.dhcp_bound);
+    fsh_append(output, &length, sizeof(output), "/");
+    fsh_append_u32(output, &length, sizeof(output), status.ipv4_rx_count);
+    fsh_append(output, &length, sizeof(output), "/");
+    fsh_append_u32(output, &length, sizeof(output), status.ipv4_drop_count);
+    fsh_append(output, &length, sizeof(output), "/");
+    fsh_append_u32(output, &length, sizeof(output), status.firewall_audit_count);
+    fsh_append(output, &length, sizeof(output), "/");
+    fsh_append_u32(output, &length, sizeof(output), status.firewall_denied_count);
+    fsh_append(output, &length, sizeof(output), "/");
+    fsh_append_u32(output, &length, sizeof(output), status.firewall_match_count);
+    fsh_append(output, &length, sizeof(output), status.firewall_mode == 0 ? "/audit\n" : "/enforce\n");
+    fsh_write_bytes(output, length);
+}
+
 static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
     static const char help[] = "commands: help login passwd whoami mount ls cat stat fscan github fadal KERNEL.TXT exit\n";
-    static const char mounted[] = "FAT12 root mounted through VFS\n";
+    static const char mounted[] = "mounted\n";
     static const char unknown[] = "unknown command; try help\n";
-    static const char github[] = "GitHub: https://github.com/fadalstore/Fadal-watch\nHost terminal: gh repo clone fadalstore/Fadal-watch\n";
-    static const char fadal_help[] = "fadal: native package manager\nusage: fadal <repo|list|search NAME|install NAME>\nFadalOS manifests only; Linux deb/ELF rejected\n";
-    static const char fadal_repo[] = "fadal repo: github.com/fadalstore/Fadal-watch\ntransport: native FNet HTTP/Git; manifest v1\n";
-    static const char fadal_list[] = "fadal packages: core fsh fnet-diagnostics (built-in)\nno external package installed\n";
-    static const char fadal_search[] = "fadal search: no native package manifest matched\n";
-    static const char fadal_install_usage[] = "fadal install: package name required\nexample: fadal install nmap\n";
-    static const char fadal_install_rejected[] = "fadal install: rejected; signed native manifest required\nLinux deb/ELF packages are not accepted\n";
-    static const char fadal_nmap_unavailable[] = "fadal install nmap: native FadalOS port unavailable\nLinux nmap binaries are not accepted\n";
-    static const char fscan_passed[] = "FScan: VFS, FAT12, RAMFS, and loopback boundary passed\n";
-    static const char fscan_failed[] = "FScan: security audit reported an integrity issue\n";
+    static const char github[] = "GitHub: fadalstore/Fadal-watch\n";
+    static const char fadal_help[] = "fadal: repo list search install\n";
+    static const char fadal_repo[] = "repo: Fadal-watch\n";
+    static const char fadal_list[] = "packages: fnet-utils\n";
+    static const char fadal_search[] = "no match\n";
+    static const char fadal_install_usage[] = "install NAME\n";
+    static const char fadal_install_rejected[] = "native manifest required\n";
+    static const char fadal_nmap_unavailable[] = "nmap unavailable\n";
+    static const char fadal_fnet_installed[] = "fnet-utils installed\n";
+    static const char fnet_utils_missing[] = "fnet-utils missing\n";
+    static const char fscan_passed[] = "FScan: pass\n";
+    static const char fscan_failed[] = "FScan: fail\n";
     u32 argument_offset = 0;
     if (state->auth_stage == 1) {
         if (fsh_equal(line, length, "root") || fsh_equal(line, length, "user")) {
@@ -202,6 +268,14 @@ static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
         fsh_write(fadal_install_usage);
     } else if (fsh_equal(line, length, "fadal install nmap")) {
         fsh_write(fadal_nmap_unavailable);
+    } else if (fsh_equal(line, length, "fadal install fnet-utils")) {
+        state->fnet_utils_installed = 1;
+        fsh_write(fadal_fnet_installed);
+    } else if (fsh_equal(line, length, "fnet-utils status")) {
+        fsh_fnet_utils_status(state);
+    } else if (fsh_equal(line, length, "fnet-utils")) {
+        if (state->fnet_utils_installed) fsh_write("usage: fnet-utils status\n");
+        else fsh_write(fnet_utils_missing);
     } else if (fsh_prefix(line, length, "fadal install ", &argument_offset)) {
         (void)argument_offset;
         fsh_write(fadal_install_rejected);

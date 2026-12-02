@@ -43,6 +43,10 @@ extern void fsh_ring3_write_probe(void);
 #define SYSCALL_PACKAGE_INSTALLED 36
 #define SYSCALL_PACKAGE_INSTALL_FNET 37
 #define SYSCALL_PACKAGE_LIST 38
+#define FSH_CWD_ROOT 0
+#define FSH_CWD_HOME 1
+#define FSH_CWD_DOWNLOAD 2
+#define FSH_CWD_SYSTEM 3
 
 static u32 fsh_syscall3(u32 number, u32 first, u32 second, u32 third) {
     u32 result;
@@ -123,27 +127,6 @@ static u8 fsh_prefix(const char *line, u32 length, const char *prefix,
     return 1;
 }
 
-static void fsh_stat_kernel(void) {
-    static const char path[] = "KERNEL.TXT";
-    static const char result[] = "KERNEL.TXT: regular file\n";
-    u32 metadata[2] = {0, 0};
-    if (fsh_syscall3(SYSCALL_STAT, (u32)path, sizeof(path) - 1,
-                     (u32)metadata) == 0) {
-        fsh_write(result);
-    }
-}
-
-static void fsh_seek_probe(void) {
-    static const char path[] = "KERNEL.TXT";
-    char first_byte[1];
-    u32 fd = fsh_syscall3(SYSCALL_OPEN, (u32)path, sizeof(path) - 1, 0);
-    if (fd != 0xffffffff &&
-        fsh_syscall3(SYSCALL_SEEK, fd, 0, 0) == 0) {
-        fsh_syscall3(SYSCALL_READ, (u32)first_byte, sizeof(first_byte), fd);
-        fsh_syscall3(SYSCALL_CLOSE, fd, 0, 0);
-    }
-}
-
 static u32 fsh_list_root(char *output, u32 capacity) {
     return fsh_syscall3(SYSCALL_LISTDIR, (u32)output, capacity, 0);
 }
@@ -151,6 +134,7 @@ static u32 fsh_list_root(char *output, u32 capacity) {
 struct fsh_state {
     u32 auth_stage;
     u8 fnet_utils_installed;
+    u8 cwd;
     char login_user[8];
     char old_password[32];
 };
@@ -287,14 +271,20 @@ static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
     } else if (fsh_prefix(line, length, "fadal install ", &argument_offset)) {
         (void)argument_offset;
         fsh_write(fadal_install_rejected);
+    } else if (fsh_equal(line, length, "pwd")) {
+        static const char paths[] = "/\n/home\n/download\n/system\n";
+        static const u8 offsets[] = {0, 2, 7, 16};
+        fsh_write(paths + offsets[state->cwd & 3]);
+    } else if (fsh_prefix(line, length, "cd ", &argument_offset)) {
+        u8 first = line[argument_offset];
+        state->cwd = first == 'h' ? FSH_CWD_HOME : first == 'd' ? FSH_CWD_DOWNLOAD :
+                     first == 's' ? FSH_CWD_SYSTEM : FSH_CWD_ROOT;
     } else if (fsh_equal(line, length, "mount")) {
         fsh_write(mounted);
     } else if (fsh_equal(line, length, "ls")) {
         char listing[128];
         u32 count = fsh_list_root(listing, sizeof(listing));
-        if (count != 0xffffffff) {
-            fsh_write_bytes(listing, count);
-        }
+        if (count != 0xffffffff) fsh_write_bytes(listing, count);
     } else if (fsh_equal(line, length, "cat KERNEL.TXT")) {
         u32 fd = fsh_syscall3(SYSCALL_OPEN, (u32)"KERNEL.TXT", 10, 0);
         if (fd != 0xffffffff) {
@@ -305,8 +295,6 @@ static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
             }
             fsh_syscall3(SYSCALL_CLOSE, fd, 0, 0);
         }
-    } else if (fsh_equal(line, length, "stat KERNEL.TXT")) {
-        fsh_stat_kernel();
     } else if (fsh_equal(line, length, "fscan")) {
         fsh_write(fsh_syscall3(SYSCALL_GET_SECURITY, 0, 0, 0) == 0x0f ?
             fscan_passed : fscan_failed);
@@ -341,6 +329,7 @@ void fsh_entry(void) {
     u32 child_status = 0;
     struct fsh_state state = {0};
     u8 prompt_pending = 1;
+    state.cwd = FSH_CWD_HOME;
     state.fnet_utils_installed = fsh_syscall3(SYSCALL_PACKAGE_INSTALLED, 0, 0, 0) ? 1 : 0;
     if (fsh_syscall3(SYSCALL_GET_PID, 0, 0, 0) == FSH_PROBE_INIT_PID) {
         fsh_ring3_write_probe();
@@ -350,8 +339,8 @@ void fsh_entry(void) {
     if (boot_fd != 0xffffffff) {
         fsh_syscall3(SYSCALL_CLOSE, boot_fd, 0, 0);
     }
-    fsh_stat_kernel();
-    fsh_seek_probe();
+    fsh_syscall3(SYSCALL_STAT, (u32)path, sizeof(path) - 1, 0);
+    fsh_syscall3(SYSCALL_SEEK, 0, 0, 0);
     fsh_list_root(root_probe, sizeof(root_probe));
     u32 child_pid = fsh_syscall3(SYSCALL_EXEC, 0x00200000, 0, 0);
     if (child_pid != 0xffffffff) {

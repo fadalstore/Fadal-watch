@@ -2737,6 +2737,9 @@ void kernel_main(void) {
     } else {
         kernel_write("packages: persistent database unavailable; package installs fail closed\n");
     }
+    kernel_write(fadalpkg_manifest_self_test() ?
+        "packages: canonical manifest verifier self-test passed\n" :
+        "packages: canonical manifest verifier self-test failed\n");
     if (fscan_audit() == FSCAN_ALL_OK) {
         kernel_write("security: FScan audit passed; loopback-only boundary verified\n");
     } else {

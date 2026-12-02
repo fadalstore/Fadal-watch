@@ -58,6 +58,57 @@ static fadalpkg_u8 pkg_equal(const char *left, const char *right, fadalpkg_u32 l
     return right[length] == '\0';
 }
 
+static fadalpkg_u8 pkg_manifest_key(const fadalpkg_u8 *key, fadalpkg_u32 length,
+                                    fadalpkg_u32 *order) {
+    static const char *keys[] = {"name", "version", "format", "entry",
+                                 "requires", "payload", "policy"};
+    fadalpkg_u32 index;
+    for (index = 0; index < sizeof(keys) / sizeof(keys[0]); index++) {
+        if (pkg_equal((const char *)key, keys[index], length)) {
+            *order = index;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static fadalpkg_u8 pkg_manifest_canonical(const fadalpkg_u8 *manifest,
+                                          fadalpkg_u32 length) {
+    fadalpkg_u32 offset = 0;
+    fadalpkg_u32 last_order = 0;
+    fadalpkg_u32 seen = 0;
+    fadalpkg_u8 first = 1;
+    while (offset < length) {
+        fadalpkg_u32 key_start = offset;
+        fadalpkg_u32 key_length;
+        fadalpkg_u32 order;
+        fadalpkg_u32 value_length = 0;
+        if (manifest[offset] < 'a' || manifest[offset] > 'z') return 0;
+        while (offset < length && manifest[offset] != '=') {
+            if (manifest[offset] < 'a' || manifest[offset] > 'z') return 0;
+            offset++;
+        }
+        if (offset >= length || offset == key_start) return 0;
+        key_length = offset - key_start;
+        if (!pkg_manifest_key(manifest + key_start, key_length, &order)) return 0;
+        if (!first && order <= last_order) return 0;
+        if (seen & (1u << order)) return 0;
+        seen |= 1u << order;
+        last_order = order;
+        first = 0;
+        offset++;
+        while (offset < length && manifest[offset] != '\n') {
+            if (manifest[offset] < 33 || manifest[offset] > 126) return 0;
+            value_length++;
+            if (value_length > 127) return 0;
+            offset++;
+        }
+        if (value_length == 0 || offset >= length) return 0;
+        offset++;
+    }
+    return (seen & 7u) == 7u;
+}
+
 static fadalpkg_u32 pkg_db_checksum(const struct fadalpkg_db *db) {
     return pkg_hash((const fadalpkg_u8 *)db,
                     (fadalpkg_u32)((const fadalpkg_u8 *)&db->checksum - (const fadalpkg_u8 *)db));
@@ -99,8 +150,35 @@ fadalpkg_u8 fadalpkg_verify_manifest(const fadalpkg_u8 *manifest,
                                      fadalpkg_u32 signature_tag) {
     /* Bootstrap trust envelope: bounded canonical bytes + pinned key id + tag.
        This is deliberately not presented as public-key cryptography. */
-    if (!manifest || !length || length > 2048 || !key_id || !pkg_equal(key_id, "fadal-root-1", 12)) return 0;
+    if (!manifest || !length || length > 2048 || !key_id ||
+        !pkg_equal(key_id, "fadal-root-1", 12) ||
+        !pkg_manifest_canonical(manifest, length)) return 0;
     return (pkg_hash(manifest, length) ^ FADALPKG_TRUST_ANCHOR) == signature_tag;
+}
+
+fadalpkg_u8 fadalpkg_manifest_self_test(void) {
+    static const fadalpkg_u8 valid[] =
+        "name=test\nversion=1.0\nformat=fadal-native-v1\n";
+    static const fadalpkg_u8 unknown[] =
+        "name=test\nversion=1.0\nformat=fadal-native-v1\nunknown=x\n";
+    static const fadalpkg_u8 duplicate[] =
+        "name=test\nname=again\nversion=1.0\nformat=fadal-native-v1\n";
+    static const fadalpkg_u8 reordered[] =
+        "version=1.0\nname=test\nformat=fadal-native-v1\n";
+    static const fadalpkg_u8 spaced[] =
+        "name=test value\nversion=1.0\nformat=fadal-native-v1\n";
+    fadalpkg_u32 tag = pkg_hash(valid, sizeof(valid) - 1) ^ FADALPKG_TRUST_ANCHOR;
+    return fadalpkg_verify_manifest(valid, sizeof(valid) - 1, "fadal-root-1", tag) &&
+        !fadalpkg_verify_manifest(valid, sizeof(valid) - 1, "unknown-key", tag) &&
+        !fadalpkg_verify_manifest(valid, sizeof(valid) - 1, "fadal-root-1", tag ^ 1u) &&
+        !fadalpkg_verify_manifest(unknown, sizeof(unknown) - 1, "fadal-root-1",
+                                  pkg_hash(unknown, sizeof(unknown) - 1) ^ FADALPKG_TRUST_ANCHOR) &&
+        !fadalpkg_verify_manifest(duplicate, sizeof(duplicate) - 1, "fadal-root-1",
+                                  pkg_hash(duplicate, sizeof(duplicate) - 1) ^ FADALPKG_TRUST_ANCHOR) &&
+        !fadalpkg_verify_manifest(reordered, sizeof(reordered) - 1, "fadal-root-1",
+                                  pkg_hash(reordered, sizeof(reordered) - 1) ^ FADALPKG_TRUST_ANCHOR) &&
+        !fadalpkg_verify_manifest(spaced, sizeof(spaced) - 1, "fadal-root-1",
+                                  pkg_hash(spaced, sizeof(spaced) - 1) ^ FADALPKG_TRUST_ANCHOR);
 }
 
 fadalpkg_u8 fadalpkg_is_installed(const char *name, fadalpkg_u32 length) {

@@ -197,8 +197,9 @@ check: clean independence $(OUT)/fadal-kernel.img
 	@grep -q "sync: spinlock and mutex self-test passed" $(OUT)/smoke.log
 		@grep -q "syscall: getsync dispatch; spinlock and mutex status returned" $(OUT)/smoke.log
 		@grep -q "syscall: getfs dispatch; generic VFS lookup returned" $(OUT)/smoke.log
-		@grep -q "vfs: RAMFS driver mounted at /ram; read/write self-test passed" $(OUT)/smoke.log
-		@grep -q "security: FScan audit passed; loopback-only boundary verified" $(OUT)/smoke.log
+			@grep -q "vfs: RAMFS driver mounted at /ram; read/write self-test passed" $(OUT)/smoke.log
+			@grep -q "packages: canonical manifest verifier self-test passed" $(OUT)/smoke.log
+			@grep -q "security: FScan audit passed; loopback-only boundary verified" $(OUT)/smoke.log
 		@grep -q "\[KLOG 1 #1\] structured logging online" $(OUT)/smoke.log
 	@grep -q "syscall: getlog dispatch; structured log state returned" $(OUT)/smoke.log
 	@grep -q "storage: RAM-disk sector read/write and checksum passed" $(OUT)/smoke.log

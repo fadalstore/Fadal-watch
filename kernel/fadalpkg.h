@@ -17,6 +17,7 @@ fadalpkg_u8 fadalpkg_verify_manifest(const fadalpkg_u8 *manifest,
                                      fadalpkg_u32 length,
                                      const char *key_id,
                                      fadalpkg_u32 signature_tag);
+fadalpkg_u8 fadalpkg_manifest_self_test(void);
 fadalpkg_u32 fadalpkg_list(char *output, fadalpkg_u32 capacity);
 
 #endif

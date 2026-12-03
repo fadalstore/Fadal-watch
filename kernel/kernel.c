@@ -2736,6 +2736,16 @@ void kernel_main(void) {
     if (native_dirs_ok) {
         ata_write_sectors(FAT12_DISK_LBA, fat12_volume(), fat12_volume_sectors());
         kernel_write("filesystem: FadalOS native directories persisted (home, download, system)\n");
+        char path_probe[32];
+        fat12_u32 path_probe_size = 0;
+        u8 path_lookup_ok = fat12_is_directory("home") &&
+            fat12_is_directory("download") && fat12_is_directory("system") &&
+            vfs_list_path("/home", path_probe, sizeof(path_probe)) == 0 &&
+            vfs_read_path("/KERNEL.TXT", (vfs_u8 *)path_probe,
+                          sizeof(path_probe), &path_probe_size) && path_probe_size != 0;
+        kernel_write(path_lookup_ok ?
+            "filesystem: path-aware root read and native directory lookup passed\n" :
+            "filesystem: path-aware lookup self-test failed\n");
     } else {
         kernel_write("filesystem: FadalOS native directory creation failed\n");
     }

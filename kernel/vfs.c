@@ -22,12 +22,16 @@ static vfs_u32 fat12_list_root_backend(char *output, vfs_u32 capacity) {
     return fat12_list_root(output, capacity);
 }
 
+static vfs_u32 fat12_list_path_backend(const char *path, char *output, vfs_u32 capacity) {
+    return fat12_list_path(path, output, capacity);
+}
+
 static vfs_u32 fat12_write_backend(const char *name, const vfs_u8 *data, vfs_u32 size) {
     return fat12_write_file(name, data, size);
 }
 
 static vfs_u8 fat12_read_backend(const char *name, vfs_u8 *output, vfs_u32 capacity, vfs_u32 *size) {
-    return fat12_read_file(name, output, capacity, size);
+    return fat12_read_path(name, output, capacity, size);
 }
 
 static vfs_u8 fat12_mkdir_backend(const char *name) {
@@ -39,6 +43,7 @@ static const struct vfs_mount_ops fat12_ops = {
     .unmount = fat12_unmount_backend,
     .root_entries = fat12_root_entries_backend,
     .list_root = fat12_list_root_backend,
+    .list_path = fat12_list_path_backend,
     .write_file = fat12_write_backend,
     .read_file = fat12_read_backend,
     .make_directory = fat12_mkdir_backend,
@@ -50,6 +55,7 @@ static const struct vfs_mount_ops ramfs_ops = {
     .root_entries = ramfs_root_entries,
     .write_file = ramfs_write_file,
     .read_file = ramfs_read_file,
+    .list_path = (void *)0,
     .make_directory = (void *)0,
 };
 
@@ -312,6 +318,13 @@ vfs_u32 vfs_list_root(char *output, vfs_u32 capacity) {
         return 0;
     }
     return root->ops->list_root(output, capacity);
+}
+
+vfs_u32 vfs_list_path(const char *path, char *output, vfs_u32 capacity) {
+    const char *relative_path;
+    struct vfs_mount *mount = route_path(path, &relative_path);
+    if (mount == (struct vfs_mount *)0 || mount->ops->list_path == (void *)0) return 0;
+    return mount->ops->list_path(relative_path, output, capacity);
 }
 
 vfs_u32 vfs_write_file(const char *name, const vfs_u8 *data, vfs_u32 size) {

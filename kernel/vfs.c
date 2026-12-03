@@ -27,7 +27,7 @@ static vfs_u32 fat12_list_path_backend(const char *path, char *output, vfs_u32 c
 }
 
 static vfs_u32 fat12_write_backend(const char *name, const vfs_u8 *data, vfs_u32 size) {
-    return fat12_write_file(name, data, size);
+    return fat12_write_path(name, data, size);
 }
 
 static vfs_u8 fat12_read_backend(const char *name, vfs_u8 *output, vfs_u32 capacity, vfs_u32 *size) {

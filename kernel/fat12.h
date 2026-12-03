@@ -10,6 +10,7 @@ fat12_u8 fat12_is_mounted(void);
 fat12_u32 fat12_root_entry_count(void);
 fat12_u32 fat12_list_root(char *output, fat12_u32 capacity);
 fat12_u32 fat12_write_file(const char *name, const fat12_u8 *data, fat12_u32 size);
+fat12_u32 fat12_write_path(const char *path, const fat12_u8 *data, fat12_u32 size);
 fat12_u8 fat12_make_directory(const char *name);
 fat12_u8 fat12_is_directory(const char *name);
 fat12_u8 fat12_read_path(const char *path, fat12_u8 *output, fat12_u32 capacity, fat12_u32 *size);

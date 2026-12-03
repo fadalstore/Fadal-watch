@@ -303,6 +303,7 @@ struct file_descriptor {
     u8 kind;
     u32 offset;
     u32 size;
+    u8 data[128];
 };
 
 struct file_stat {
@@ -993,7 +994,7 @@ static u8 process_cleanup_self_test(u32 init_pid) {
     return page_returned && slot_reused;
 }
 
-static u32 fd_open_kernel_file(void) {
+static u32 fd_open_path(const char *path) {
     for (u32 index = 3; index < MAX_FDS; index++) {
         struct process *process = (struct process *)0;
         for (u32 slot = 0; slot < MAX_PROCESSES; slot++) {
@@ -1008,12 +1009,21 @@ static u32 fd_open_kernel_file(void) {
             process->fds[index].kind = 3;
             process->fds[index].offset = 0;
             process->fds[index].size = 0;
-            vfs_read_file("KERNEL.TXT", file_read_buffer,
-                          sizeof(file_read_buffer), &process->fds[index].size);
+            if (!vfs_read_path(path, process->fds[index].data,
+                               sizeof(process->fds[index].data),
+                               &process->fds[index].size)) {
+                process->fds[index].used = 0;
+                process->fds[index].kind = 0;
+                return 0xffffffff;
+            }
             return index;
         }
     }
     return 0xffffffff;
+}
+
+static u32 fd_open_kernel_file(void) {
+    return fd_open_path("KERNEL.TXT");
 }
 
 static u8 fd_close_current(u32 fd) {
@@ -1103,7 +1113,7 @@ static u32 fd_read_file(u32 fd, u8 *output, u32 capacity) {
         amount = capacity;
     }
     for (u32 index = 0; index < amount; index++) {
-        output[index] = file_read_buffer[descriptor->offset + index];
+        output[index] = descriptor->data[descriptor->offset + index];
     }
     descriptor->offset += amount;
     return amount;
@@ -1159,16 +1169,14 @@ static u8 user_range_writable(u32 address, u32 length) {
         end <= USER_CODE_ADDRESS;
 }
 
-static u8 user_path_is_kernel(const char *path, u32 length) {
-    static const char expected[] = "KERNEL.TXT";
-    if (length != sizeof(expected) - 1 || !user_range_valid((u32)path, length)) {
+static u8 user_copy_path(u32 address, u32 length, char *output, u32 capacity) {
+    if (length == 0 || length >= capacity || !user_range_valid(address, length)) {
         return 0;
     }
-    for (u32 index = 0; index < sizeof(expected) - 1; index++) {
-        if (path[index] != expected[index]) {
-            return 0;
-        }
+    for (u32 index = 0; index < length; index++) {
+        output[index] = ((const char *)address)[index];
     }
+    output[length] = 0;
     return 1;
 }
 
@@ -2401,8 +2409,10 @@ void syscall_interrupt_handler(struct syscall_frame *frame) {
             serial_write("syscall: write dispatch; user buffer validated\n");
         }
     } else if (frame->eax == SYSCALL_OPEN) {
-        frame->eax = user_path_is_kernel((const char *)frame->ebx, frame->ecx) &&
-            vfs_is_mounted() ? fd_open_kernel_file() : 0xffffffff;
+        char path[64];
+        frame->eax = user_copy_path(frame->ebx, frame->ecx, path,
+                                    sizeof(path)) && vfs_is_mounted() ?
+            fd_open_path(path) : 0xffffffff;
         if (!open_reported) {
             open_reported = 1;
             serial_write("syscall: open dispatch; descriptor allocated\n");
@@ -2429,10 +2439,12 @@ void syscall_interrupt_handler(struct syscall_frame *frame) {
         }
     } else if (frame->eax == SYSCALL_STAT) {
         struct file_stat *result = (struct file_stat *)frame->edx;
+        char path[64];
         u32 file_size = 0;
-        u8 valid = user_path_is_kernel((const char *)frame->ebx, frame->ecx) &&
+        u8 valid = user_copy_path(frame->ebx, frame->ecx, path,
+                                  sizeof(path)) &&
             vfs_is_mounted() && user_range_writable(frame->edx, sizeof(*result)) &&
-            vfs_read_file("KERNEL.TXT", file_read_buffer,
+            vfs_read_path(path, file_read_buffer,
                           sizeof(file_read_buffer), &file_size);
         if (valid) {
             result->size = file_size;
@@ -2462,9 +2474,14 @@ void syscall_interrupt_handler(struct syscall_frame *frame) {
             serial_write("syscall: wait dispatch; child status validated\n");
         }
     } else if (frame->eax == SYSCALL_LISTDIR) {
+        char path[64];
+        u8 path_valid = frame->edx == 0 ||
+            user_copy_path(frame->edx, frame->esi, path, sizeof(path));
         if (vfs_is_mounted() && frame->ecx != 0 &&
-            user_range_writable(frame->ebx, frame->ecx)) {
-            frame->eax = vfs_list_root((char *)frame->ebx, frame->ecx);
+            user_range_writable(frame->ebx, frame->ecx) && path_valid) {
+            frame->eax = frame->edx == 0 ?
+                vfs_list_root((char *)frame->ebx, frame->ecx) :
+                vfs_list_path(path, (char *)frame->ebx, frame->ecx);
         } else {
             frame->eax = 0xffffffff;
         }
@@ -2746,6 +2763,32 @@ void kernel_main(void) {
         kernel_write(path_lookup_ok ?
             "filesystem: path-aware root read and native directory lookup passed\n" :
             "filesystem: path-aware lookup self-test failed\n");
+        static const vfs_u8 home_probe[] = "FADAL HOME PATH\n";
+        char home_readback[32];
+        char home_listing[64];
+        vfs_u32 home_size = 0;
+        vfs_u32 home_listed = 0;
+        u8 nested_io_ok = vfs_write_path("/home/README.TXT", home_probe,
+                                         sizeof(home_probe) - 1) != 0;
+        nested_io_ok = nested_io_ok && vfs_read_path("/home/README.TXT",
+            (vfs_u8 *)home_readback, sizeof(home_readback), &home_size);
+        home_listed = vfs_list_path("/home", home_listing, sizeof(home_listing));
+        nested_io_ok = nested_io_ok && home_size == sizeof(home_probe) - 1 &&
+            home_listed != 0;
+        if (nested_io_ok) {
+            for (vfs_u32 index = 0; index < home_size; index++) {
+                if ((vfs_u8)home_readback[index] != home_probe[index]) {
+                    nested_io_ok = 0;
+                    break;
+                }
+            }
+        }
+        if (nested_io_ok) {
+            ata_write_sectors(FAT12_DISK_LBA, fat12_volume(), fat12_volume_sectors());
+            kernel_write("filesystem: nested native write/read/list passed\n");
+        } else {
+            kernel_write("filesystem: nested native write/read/list failed\n");
+        }
     } else {
         kernel_write("filesystem: FadalOS native directory creation failed\n");
     }

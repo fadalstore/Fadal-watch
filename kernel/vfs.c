@@ -30,6 +30,10 @@ static vfs_u8 fat12_read_backend(const char *name, vfs_u8 *output, vfs_u32 capac
     return fat12_read_file(name, output, capacity, size);
 }
 
+static vfs_u8 fat12_mkdir_backend(const char *name) {
+    return fat12_make_directory(name);
+}
+
 static const struct vfs_mount_ops fat12_ops = {
     .mount = fat12_mount_backend,
     .unmount = fat12_unmount_backend,
@@ -37,6 +41,7 @@ static const struct vfs_mount_ops fat12_ops = {
     .list_root = fat12_list_root_backend,
     .write_file = fat12_write_backend,
     .read_file = fat12_read_backend,
+    .make_directory = fat12_mkdir_backend,
 };
 
 static const struct vfs_mount_ops ramfs_ops = {
@@ -45,6 +50,7 @@ static const struct vfs_mount_ops ramfs_ops = {
     .root_entries = ramfs_root_entries,
     .write_file = ramfs_write_file,
     .read_file = ramfs_read_file,
+    .make_directory = (void *)0,
 };
 
 static vfs_u8 string_equal(const char *left, const char *right) {
@@ -242,6 +248,19 @@ vfs_u8 vfs_mount_fat12(void) {
         return 1;
     }
     return vfs_mount_driver(VFS_FS_FAT12, "/");
+}
+
+vfs_u8 vfs_make_directory(const char *path) {
+    const char *relative_path;
+    struct vfs_mount *mount = route_path(path, &relative_path);
+    if (mount == (struct vfs_mount *)0 || relative_path[0] == '\0' ||
+        mount->ops->make_directory == (void *)0) {
+        return 0;
+    }
+    for (vfs_u32 index = 0; relative_path[index] != '\0'; index++) {
+        if (relative_path[index] == '/') return 0;
+    }
+    return mount->ops->make_directory(relative_path);
 }
 
 vfs_u8 vfs_is_mounted(void) {

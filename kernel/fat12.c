@@ -13,6 +13,7 @@
 #define FAT12_EOC 0x0fff
 #define FAT12_FREE 0x0000
 #define FAT12_ATTR_ARCHIVE 0x20
+#define FAT12_ATTR_DIRECTORY 0x10
 
 typedef unsigned short fat12_u16;
 
@@ -232,6 +233,74 @@ fat12_u32 fat12_list_root(char *output, fat12_u32 capacity) {
         output[written++] = '\n';
     }
     return written;
+}
+
+static struct fat12_dirent *fat12_find_root_entry(const fat12_u8 short_name[11]) {
+    fat12_u32 root_offset = (FAT12_RESERVED_SECTORS + FAT12_FAT_COUNT * FAT12_SECTORS_PER_FAT) * FAT12_SECTOR_SIZE;
+    for (fat12_u32 index = 0; index < FAT12_ROOT_ENTRIES; index++) {
+        struct fat12_dirent *entry = (struct fat12_dirent *)(volume + root_offset + index * sizeof(struct fat12_dirent));
+        fat12_u8 matches = entry->name[0] != 0x00 && entry->name[0] != 0xe5 && entry->attributes != 0x0f;
+        for (fat12_u32 byte = 0; matches && byte < sizeof(entry->name); byte++) {
+            if (entry->name[byte] != short_name[byte]) matches = 0;
+        }
+        if (matches) return entry;
+    }
+    return (struct fat12_dirent *)0;
+}
+
+fat12_u8 fat12_is_directory(const char *name) {
+    fat12_u8 short_name[11];
+    struct fat12_dirent *entry;
+    if (!mounted || !make_short_name(name, short_name)) return 0;
+    entry = fat12_find_root_entry(short_name);
+    return entry != (struct fat12_dirent *)0 &&
+        (entry->attributes & FAT12_ATTR_DIRECTORY) != 0;
+}
+
+fat12_u8 fat12_make_directory(const char *name) {
+    fat12_u8 short_name[11];
+    fat12_u8 *fat;
+    struct fat12_dirent *entry;
+    fat12_u16 cluster;
+    if (!mounted || !make_short_name(name, short_name)) return 0;
+    entry = fat12_find_root_entry(short_name);
+    if (entry != (struct fat12_dirent *)0) {
+        return (entry->attributes & FAT12_ATTR_DIRECTORY) != 0;
+    }
+    fat = fat_table(0);
+    cluster = find_free_cluster(fat);
+    if (cluster == 0) return 0;
+    fat_set(fat, cluster, FAT12_EOC);
+    zero_bytes(volume + cluster_offset(cluster), FAT12_SECTOR_SIZE);
+    struct fat12_dirent *dot = (struct fat12_dirent *)(volume + cluster_offset(cluster));
+    for (fat12_u32 byte = 0; byte < sizeof(dot->name); byte++) dot->name[byte] = ' ';
+    dot->name[0] = '.';
+    dot->attributes = FAT12_ATTR_DIRECTORY;
+    dot->first_cluster = cluster;
+    struct fat12_dirent *parent = dot + 1;
+    for (fat12_u32 byte = 0; byte < sizeof(parent->name); byte++) parent->name[byte] = ' ';
+    parent->name[0] = '.';
+    parent->name[1] = '.';
+    parent->attributes = FAT12_ATTR_DIRECTORY;
+    parent->first_cluster = 0;
+    fat12_u32 root_offset = (FAT12_RESERVED_SECTORS + FAT12_FAT_COUNT * FAT12_SECTORS_PER_FAT) * FAT12_SECTOR_SIZE;
+    for (fat12_u32 index = 0; index < FAT12_ROOT_ENTRIES; index++) {
+        struct fat12_dirent *candidate = (struct fat12_dirent *)(volume + root_offset + index * sizeof(struct fat12_dirent));
+        if (candidate->name[0] == 0x00 || candidate->name[0] == 0xe5) {
+            copy_bytes(candidate->name, short_name, sizeof(candidate->name));
+            candidate->attributes = FAT12_ATTR_DIRECTORY;
+            candidate->first_cluster = cluster;
+            candidate->size = 0;
+            root_entries++;
+            for (fat12_u32 copy = 1; copy < FAT12_FAT_COUNT; copy++) {
+                copy_bytes(fat_table(copy), fat, FAT12_SECTORS_PER_FAT * FAT12_SECTOR_SIZE);
+            }
+            last_allocated_clusters = 1;
+            return 1;
+        }
+    }
+    fat_set(fat, cluster, FAT12_FREE);
+    return 0;
 }
 
 fat12_u32 fat12_write_file(const char *name, const fat12_u8 *data, fat12_u32 size) {

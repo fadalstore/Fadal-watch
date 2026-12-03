@@ -2731,6 +2731,14 @@ void kernel_main(void) {
         write_u32(vfs_root_entries());
         kernel_write(" entries)\n");
     }
+    u8 native_dirs_ok = vfs_make_directory("/home") &&
+        vfs_make_directory("/download") && vfs_make_directory("/system");
+    if (native_dirs_ok) {
+        ata_write_sectors(FAT12_DISK_LBA, fat12_volume(), fat12_volume_sectors());
+        kernel_write("filesystem: FadalOS native directories persisted (home, download, system)\n");
+    } else {
+        kernel_write("filesystem: FadalOS native directory creation failed\n");
+    }
     if (fadalpkg_init()) {
         ata_write_sectors(FAT12_DISK_LBA, fat12_volume(), fat12_volume_sectors());
         kernel_write("packages: persistent database online; manifest trust envelope ready\n");

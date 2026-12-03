@@ -21,6 +21,7 @@ struct vfs_mount_ops {
     vfs_u32 (*list_root)(char *output, vfs_u32 capacity);
     vfs_u32 (*write_file)(const char *name, const vfs_u8 *data, vfs_u32 size);
     vfs_u8 (*read_file)(const char *name, vfs_u8 *output, vfs_u32 capacity, vfs_u32 *size);
+    vfs_u8 (*make_directory)(const char *name);
 };
 
 struct vfs_driver {
@@ -44,6 +45,7 @@ vfs_u8 vfs_register_driver(enum vfs_filesystem_type type,
 vfs_u8 vfs_mount_driver(enum vfs_filesystem_type type, const char *mountpoint);
 vfs_u8 vfs_unmount(const char *mountpoint);
 vfs_u8 vfs_mount_fat12(void);
+vfs_u8 vfs_make_directory(const char *path);
 
 vfs_u8 vfs_is_mounted(void);
 enum vfs_filesystem_type vfs_type(void);

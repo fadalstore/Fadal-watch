@@ -215,6 +215,32 @@ fadalpkg_u8 fadalpkg_install_fnet_utils(void) {
     return pkg_save();
 }
 
+fadalpkg_u8 fadalpkg_install_fnet_scan(void) {
+    static const fadalpkg_u8 manifest[] =
+        "name=fnet-scan\nversion=0.1.0\nformat=fadal-native-v1\n"
+        "entry=fnet-scan\nrequires=fnet-utils\n";
+    static const char name[] = "fnet-scan";
+    struct fadalpkg_record *record;
+    fadalpkg_u32 index;
+    if (!package_db_ready || !fadalpkg_is_installed("fnet-utils", 10) ||
+        !fadalpkg_verify_manifest(manifest, sizeof(manifest) - 1,
+                                  "fadal-root-1",
+                                  pkg_hash(manifest, sizeof(manifest) - 1) ^ FADALPKG_TRUST_ANCHOR)) return 0;
+    if (fadalpkg_is_installed(name, sizeof(name) - 1)) return 1;
+    if (package_db.count >= FADALPKG_MAX_RECORDS) return 0;
+    record = &package_db.records[package_db.count++];
+    pkg_zero(record, sizeof(*record));
+    for (index = 0; index < sizeof(name) - 1; index++) record->name[index] = name[index];
+    record->version[0] = '0'; record->version[1] = '.'; record->version[2] = '1';
+    record->version[3] = '.'; record->version[4] = '0';
+    record->kind = FADALPKG_KIND_NATIVE;
+    record->state = FADALPKG_STATE_INSTALLED;
+    record->manifest_hash = pkg_hash(manifest, sizeof(manifest) - 1);
+    record->signature_tag = record->manifest_hash ^ FADALPKG_TRUST_ANCHOR;
+    package_db.generation++;
+    return pkg_save();
+}
+
 fadalpkg_u32 fadalpkg_list(char *output, fadalpkg_u32 capacity) {
     fadalpkg_u32 index, written = 0;
     if (!output || capacity < 2 || !package_db_ready) return 0;

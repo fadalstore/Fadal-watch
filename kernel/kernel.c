@@ -98,6 +98,9 @@ extern void kernel_write_protect_probe_resume(void);
 #define SYSCALL_PACKAGE_INSTALLED 36
 #define SYSCALL_PACKAGE_INSTALL_FNET 37
 #define SYSCALL_PACKAGE_LIST 38
+#define SYSCALL_NET_ARP_PROBE 39
+#define SYSCALL_PACKAGE_INSTALL_SCAN 40
+#define SYSCALL_PACKAGE_SCAN_INSTALLED 41
 #define LAPIC_BASE 0xfee00000
 #define MAX_PROCESSES 8
 #define PROCESS_UNUSED 0
@@ -2355,6 +2358,16 @@ void syscall_interrupt_handler(struct syscall_frame *frame) {
         } else {
             frame->eax = 0xffffffff;
         }
+    } else if (frame->eax == SYSCALL_NET_ARP_PROBE) {
+        frame->eax = fadalpkg_is_installed("fnet-scan", 9) &&
+            fnet_is_ready() ? fnet_arp_probe(frame->ebx) : 0xffffffff;
+    } else if (frame->eax == SYSCALL_PACKAGE_INSTALL_SCAN) {
+        frame->eax = fadalpkg_install_fnet_scan() ? 0 : 0xffffffff;
+        if (frame->eax == 0) {
+            ata_write_sectors(FAT12_DISK_LBA, fat12_volume(), fat12_volume_sectors());
+        }
+    } else if (frame->eax == SYSCALL_PACKAGE_SCAN_INSTALLED) {
+        frame->eax = fadalpkg_is_installed("fnet-scan", 9) ? 1 : 0;
     } else if (frame->eax == SYSCALL_SLEEP) {
         u32 slot = process_slot_for_pid(current_pid);
         if (frame->ebx == 0) {

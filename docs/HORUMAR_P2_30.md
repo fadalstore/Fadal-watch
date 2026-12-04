@@ -1,0 +1,9 @@
+# FadalOS P2.30 — Native Network Tool Package Foundation
+
+P2.30 wuxuu diyaariyey native package foundation-ka `fnet-scan`. Package-ku wuxuu leeyahay manifest `fadal-native-v1`, version `0.1.0`, native kind, dependency `fnet-utils`, persistent package-database record, iyo install syscall gaar ah. Kernel syscall 39 wuxuu diyaariyey native ARP probe boundary oo ku xiran FNet/RTL8139 readiness iyo `fnet_arp_probe()`.
+
+ARP probe-ku wuxuu si dhab ah u dhisaa una diraa Ethernet ARP request isagoo maraya native RTL8139 transmit path; ma aha host `nmap`, Linux process, ama magaca tool oo keliya. ABI-gu wuxuu diidayaa probe haddii `fnet-scan` aan la rakibin ama native network path uusan diyaar ahayn.
+
+FSH user command-ka `fnet-scan arp A.B.C.D` weli lama darin P2.30, sababtoo ah FSH binary-gu wuxuu leeyahay `.fsh_probe` fixed slot oo ku yaal `0x00200f00`; command parser expansion-ku wuxuu keenay linker overlap. Slot-ka lama dhaqaajin mana la jilcin. Tallaabada xigta waa FSH command-space architecture decision (parser compaction ama second native tool-extension slot), kadibna syscall 39 ayaa lagu xiri doonaa command-ka.
+
+BIOS iyo UEFI paths waa kala madax-bannaan. Linux/Ubuntu lama isticmaalo guest runtime ahaan. `make -C kernel check` iyo `git diff --check` way gudbeen; UTM ZIP cusub looma samayn milestone-kan.

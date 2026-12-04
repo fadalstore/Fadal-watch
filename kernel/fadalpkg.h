@@ -12,6 +12,7 @@ typedef unsigned int fadalpkg_u32;
 
 fadalpkg_u8 fadalpkg_init(void);
 fadalpkg_u8 fadalpkg_install_fnet_utils(void);
+fadalpkg_u8 fadalpkg_install_fnet_scan(void);
 fadalpkg_u8 fadalpkg_is_installed(const char *name, fadalpkg_u32 length);
 fadalpkg_u8 fadalpkg_verify_manifest(const fadalpkg_u8 *manifest,
                                      fadalpkg_u32 length,

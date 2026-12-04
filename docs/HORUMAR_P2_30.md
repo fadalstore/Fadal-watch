@@ -4,6 +4,6 @@ P2.30 wuxuu diyaariyey native package foundation-ka `fnet-scan`. Package-ku wuxu
 
 ARP probe-ku wuxuu si dhab ah u dhisaa una diraa Ethernet ARP request isagoo maraya native RTL8139 transmit path; ma aha host `nmap`, Linux process, ama magaca tool oo keliya. ABI-gu wuxuu diidayaa probe haddii `fnet-scan` aan la rakibin ama native network path uusan diyaar ahayn.
 
-FSH user command-ka `fnet-scan arp A.B.C.D` weli lama darin P2.30, sababtoo ah FSH binary-gu wuxuu leeyahay `.fsh_probe` fixed slot oo ku yaal `0x00200f00`; command parser expansion-ku wuxuu keenay linker overlap. Slot-ka lama dhaqaajin mana la jilcin. Tallaabada xigta waa FSH command-space architecture decision (parser compaction ama second native tool-extension slot), kadibna syscall 39 ayaa lagu xiri doonaa command-ka.
+FSH user command-ka `fnet-scan arp A.B.C.D` waxaa lagu daray second-page extension mechanism. `.fsh_probe` wuxuu weli ku yaal `0x00200f00` oo aan la dhaqaajin; `.fsh_ext` wuxuu ka bilaabmaa `0x00201000`, waxaana user address-space-ku u map-gareeyaa laba bog oo read-only ah. `fadal install fnet-scan` wuxuu isticmaalaa syscall 40, halka command-ku uu hubiyo package state, validate-gareeyo IPv4-ga, kadibna u yeero syscall 39. Natiijadu si daacad ah ayay u kala saartaa ARP transmit iyo native network unavailable; ma sheeganayso ARP reply ilaa hardware/network evidence la helo.
 
 BIOS iyo UEFI paths waa kala madax-bannaan. Linux/Ubuntu lama isticmaalo guest runtime ahaan. `make -C kernel check` iyo `git diff --check` way gudbeen; UTM ZIP cusub looma samayn milestone-kan.

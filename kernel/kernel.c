@@ -53,11 +53,13 @@ extern void kernel_write_protect_probe_resume(void);
 #define E820_COUNT_ADDRESS 0x4ffc
 #define E820_MAX_ENTRIES 32
 #define USER_CODE_ADDRESS 0x00200000
+#define USER_CODE_PAGES 2
 #define USER_STACK_ADDRESS 0x00300000
 #define USER_STACK_2_ADDRESS 0x00301000
 #define USER_HEAP_ADDRESS 0x00400000
 #define MAX_HEAP_PAGES 4
 #define USER_CODE_PAGE (USER_CODE_ADDRESS / PAGE_SIZE)
+#define USER_CODE_EXT_PAGE (USER_CODE_PAGE + 1)
 #define USER_STACK_PAGE (USER_STACK_ADDRESS / PAGE_SIZE)
 #define USER_STACK_2_PAGE (USER_STACK_2_ADDRESS / PAGE_SIZE)
 #define SYSCALL_GET_TICKS 1
@@ -481,6 +483,8 @@ static void paging_init(void) {
     }
     page_tables[USER_CODE_PAGE / 1024][USER_CODE_PAGE % 1024] =
         USER_CODE_ADDRESS | PAGE_USER_RO_FLAGS;
+    page_tables[USER_CODE_EXT_PAGE / 1024][USER_CODE_EXT_PAGE % 1024] =
+        (USER_CODE_ADDRESS + PAGE_SIZE) | PAGE_USER_RO_FLAGS;
     page_tables[USER_STACK_PAGE / 1024][USER_STACK_PAGE % 1024] =
         USER_STACK_ADDRESS | PAGE_USER_RW_FLAGS;
     page_tables[USER_STACK_2_PAGE / 1024][USER_STACK_2_PAGE % 1024] =
@@ -1149,7 +1153,8 @@ static u8 user_range_valid(u32 address, u32 length) {
     if (end < address) {
         return 0;
     }
-    if (address >= USER_CODE_ADDRESS && end <= USER_CODE_ADDRESS + PAGE_SIZE) {
+    if (address >= USER_CODE_ADDRESS &&
+        end <= USER_CODE_ADDRESS + USER_CODE_PAGES * PAGE_SIZE) {
         return 1;
     }
     if (address >= USER_STACK_ADDRESS && end <= USER_STACK_ADDRESS + PAGE_SIZE) {
@@ -1168,7 +1173,7 @@ static u8 user_range_writable(u32 address, u32 length) {
         return 0;
     }
     u32 end = address + length;
-    return length == 0 || address >= USER_CODE_ADDRESS + PAGE_SIZE ||
+    return length == 0 || address >= USER_CODE_ADDRESS + USER_CODE_PAGES * PAGE_SIZE ||
         end <= USER_CODE_ADDRESS;
 }
 
@@ -1192,8 +1197,9 @@ static u32 fsh_image_size(void) {
 
 static u8 fsh_load_from_disk(void) {
     u32 size = 0;
-    if (fsh_image_size() == 0 || fsh_image_size() > PAGE_SIZE ||
-        !vfs_read_file("FSH.BIN", (u8 *)USER_CODE_ADDRESS, PAGE_SIZE, &size) ||
+    if (fsh_image_size() == 0 || fsh_image_size() > USER_CODE_PAGES * PAGE_SIZE ||
+        !vfs_read_file("FSH.BIN", (u8 *)USER_CODE_ADDRESS,
+                       USER_CODE_PAGES * PAGE_SIZE, &size) ||
         size != fsh_image_size()) {
         return 0;
     }
@@ -1551,12 +1557,16 @@ void page_fault_interrupt_handler(u32 *register_frame) {
 static u8 paging_flags_valid(void) {
     u32 kernel_entry = page_tables[0][0x100000 / PAGE_SIZE];
     u32 code_entry = page_tables[USER_CODE_PAGE / 1024][USER_CODE_PAGE % 1024];
+    u32 extension_entry = page_tables[USER_CODE_EXT_PAGE / 1024][USER_CODE_EXT_PAGE % 1024];
     u32 stack_entry = page_tables[USER_STACK_PAGE / 1024][USER_STACK_PAGE % 1024];
     u32 code_directory = page_directory[USER_CODE_PAGE / 1024];
     return kernel_protection_flags_valid(page_tables[0]) &&
         (kernel_entry & PAGE_USER) == 0 &&
         (code_entry & (PAGE_PRESENT | PAGE_USER)) == (PAGE_PRESENT | PAGE_USER) &&
         (code_entry & PAGE_WRITE) == 0 &&
+        (extension_entry & (PAGE_PRESENT | PAGE_USER)) ==
+            (PAGE_PRESENT | PAGE_USER) &&
+        (extension_entry & PAGE_WRITE) == 0 &&
         (stack_entry & (PAGE_PRESENT | PAGE_WRITE | PAGE_USER)) ==
             (PAGE_PRESENT | PAGE_WRITE | PAGE_USER) &&
         (code_directory & PAGE_USER) != 0;
@@ -2570,6 +2580,7 @@ void kernel_main(void) {
         kernel_write("disk: ATA primary-master IDENTIFY failed\n");
     }
     reserve_page(USER_CODE_ADDRESS);
+    reserve_page(USER_CODE_ADDRESS + PAGE_SIZE);
     reserve_page(USER_STACK_ADDRESS);
     reserve_page(USER_STACK_2_ADDRESS);
     heap_init();

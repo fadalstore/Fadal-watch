@@ -43,6 +43,9 @@ extern void fsh_ring3_write_probe(void);
 #define SYSCALL_PACKAGE_INSTALLED 36
 #define SYSCALL_PACKAGE_INSTALL_FNET 37
 #define SYSCALL_PACKAGE_LIST 38
+#define SYSCALL_NET_ARP_PROBE 39
+#define SYSCALL_PACKAGE_INSTALL_SCAN 40
+#define SYSCALL_PACKAGE_SCAN_INSTALLED 41
 #define FSH_CWD_ROOT 0
 #define FSH_CWD_HOME 1
 #define FSH_CWD_DOWNLOAD 2
@@ -127,6 +130,78 @@ static u8 fsh_prefix(const char *line, u32 length, const char *prefix,
     return 1;
 }
 
+/*
+ * FSH's first page has a fixed ring-3 write-protection probe at 0x0f00.
+ * Native tools therefore live in a separately mapped, bounded extension page.
+ */
+static const char fsh_scan_prefix[] __attribute__((section(".fsh_ext.rodata"))) = "fnet-scan ";
+static const char fsh_scan_arp[] __attribute__((section(".fsh_ext.rodata"))) = "arp ";
+static const char fsh_scan_missing[] __attribute__((section(".fsh_ext.rodata"))) =
+    "fnet-scan: not installed; run fadal install fnet-scan\n";
+static const char fsh_scan_usage[] __attribute__((section(".fsh_ext.rodata"))) =
+    "usage: fnet-scan arp A.B.C.D\n";
+static const char fsh_scan_bad_ip[] __attribute__((section(".fsh_ext.rodata"))) =
+    "fnet-scan: invalid IPv4 address\n";
+static const char fsh_scan_unavailable[] __attribute__((section(".fsh_ext.rodata"))) =
+    "fnet-scan: native network unavailable\n";
+static const char fsh_scan_sent[] __attribute__((section(".fsh_ext.rodata"))) =
+    "fnet-scan: ARP request transmitted\n";
+static const char fsh_help[] __attribute__((section(".fsh_ext.rodata"))) =
+    "commands: help login passwd whoami mount ls cat stat fscan fnet-scan github fadal KERNEL.TXT exit\n";
+static const char fsh_scan_installed[] __attribute__((section(".fsh_ext.rodata"))) =
+    "fnet-scan installed\n";
+static const char fsh_install_scan[] __attribute__((section(".fsh_ext.rodata"))) =
+    "fadal install fnet-scan";
+
+static void fsh_fnet_scan_command(const char *line, u32 length)
+    __attribute__((section(".fsh_ext.text"), used));
+
+static void fsh_fnet_scan_command(const char *line, u32 length) {
+    u32 argument_offset = 0;
+    if (!fsh_prefix(line, length, fsh_scan_prefix, &argument_offset)) {
+        return;
+    }
+    u32 operation_offset = 0;
+    if (argument_offset >= length ||
+        !fsh_prefix(line + argument_offset, length - argument_offset,
+                    fsh_scan_arp, &operation_offset)) {
+        fsh_write(fsh_scan_usage);
+        return;
+    }
+    argument_offset += operation_offset;
+    if (fsh_syscall3(SYSCALL_PACKAGE_SCAN_INSTALLED, 0, 0, 0) == 0) {
+        fsh_write(fsh_scan_missing);
+        return;
+    }
+
+    u32 address = 0;
+    u32 cursor = argument_offset;
+    for (u32 octet = 0; octet < 4; octet++) {
+        u32 value = 0;
+        u32 digits = 0;
+        while (cursor < length && line[cursor] >= '0' && line[cursor] <= '9') {
+            value = value * 10 + (u32)(line[cursor] - '0');
+            digits++;
+            cursor++;
+        }
+        if (digits == 0 || digits > 3 || value > 255 ||
+            (octet < 3 && (cursor >= length || line[cursor] != '.')) ||
+            (octet == 3 && cursor != length)) {
+            fsh_write(fsh_scan_bad_ip);
+            return;
+        }
+        address = (address << 8) | value;
+        if (octet < 3) {
+            cursor++;
+        }
+    }
+    if (fsh_syscall3(SYSCALL_NET_ARP_PROBE, address, 0, 0) == 0) {
+        fsh_write(fsh_scan_unavailable);
+    } else {
+        fsh_write(fsh_scan_sent);
+    }
+}
+
 static u32 fsh_list_root(char *output, u32 capacity) {
     return fsh_syscall3(SYSCALL_LISTDIR, (u32)output, capacity, 0);
 }
@@ -188,7 +263,6 @@ static void fsh_fnet_utils_status(struct fsh_state *state) {
 }
 
 static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
-    static const char help[] = "commands: help login passwd whoami mount ls cat stat fscan github fadal KERNEL.TXT exit\n";
     static const char mounted[] = "mounted\n";
     static const char unknown[] = "unknown command; try help\n";
     static const char github[] = "GitHub: fadalstore/Fadal-watch\n";
@@ -239,7 +313,7 @@ static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
         return;
     }
     if (fsh_equal(line, length, "help")) {
-        fsh_write(help);
+        fsh_write(fsh_help);
     } else if (fsh_equal(line, length, "fadal") || fsh_equal(line, length, "fadal help")) {
         fsh_write(fadal_help);
     } else if (fsh_equal(line, length, "fadal repo")) {
@@ -263,11 +337,19 @@ static void fsh_command(struct fsh_state *state, const char *line, u32 length) {
         } else {
             fsh_write(fnet_utils_missing);
         }
+    } else if (fsh_equal(line, length, fsh_install_scan)) {
+        if (fsh_syscall3(SYSCALL_PACKAGE_INSTALL_SCAN, 0, 0, 0) == 0) {
+            fsh_write(fsh_scan_installed);
+        } else {
+            fsh_write(fadal_install_rejected);
+        }
     } else if (fsh_equal(line, length, "fnet-utils status")) {
         fsh_fnet_utils_status(state);
     } else if (fsh_equal(line, length, "fnet-utils")) {
         if (state->fnet_utils_installed) fsh_write("usage: fnet-utils status\n");
         else fsh_write(fnet_utils_missing);
+    } else if (fsh_prefix(line, length, fsh_scan_prefix, &argument_offset)) {
+        fsh_fnet_scan_command(line, length);
     } else if (fsh_prefix(line, length, "fadal install ", &argument_offset)) {
         (void)argument_offset;
         fsh_write(fadal_install_rejected);

@@ -155,7 +155,7 @@ check: clean independence $(OUT)/fadal-kernel.img
 				@grep -Eq "vfs: FAT12 backend mounted; root directory recognized \([236] entries\)" $(OUT)/smoke.log
 				@grep -q "filesystem: path-aware root read and native directory lookup passed" $(OUT)/smoke.log
 				@grep -q "filesystem: nested native write/read/list passed" $(OUT)/smoke.log
-					@grep -Eq "filesystem: allocated clusters (3; free clusters 56|4; free clusters 55|5; free clusters 54|8; free clusters 51|9; free clusters 50)|filesystem: mounted KERNEL.TXT verified" $(OUT)/smoke.log
+						@grep -Eq "filesystem: allocated clusters (3; free clusters 56|4; free clusters 55|5; free clusters 54|8; free clusters 51|9; free clusters 50|10; free clusters 49)|filesystem: mounted KERNEL.TXT verified" $(OUT)/smoke.log
 	@grep -Eq "disk: ATA LBA28 persisted FAT12 volume|disk: FAT12 remount read-only verification passed" $(OUT)/smoke.log
 	@grep -Eq "disk: ATA sector cache served read-back|disk: ATA primary-master IDENTIFY passed" $(OUT)/smoke.log
 		@grep -Eq "filesystem: ATA read-back verified KERNEL.TXT|filesystem: mounted KERNEL.TXT verified" $(OUT)/smoke.log
@@ -176,7 +176,7 @@ check: clean independence $(OUT)/fadal-kernel.img
 				@grep -q "shell: FSH disk executable selected" $(OUT)/smoke.log
 				@grep -q "Fadal TTY ready; FSH.BIN owns user shell" $(OUT)/smoke.log
 				@grep -q "fsh: disk executable online" $(OUT)/smoke.log
-					@grep -q "commands: help login passwd whoami mount ls cat stat fscan github fadal KERNEL.TXT exit" $(OUT)/smoke.log
+					@grep -q "commands: help login passwd whoami mount ls cat stat fscan fnet-scan github fadal KERNEL.TXT exit" $(OUT)/smoke.log
 					@grep -q "syscall: stat dispatch; metadata copyout validated" $(OUT)/smoke.log
 					@grep -q "syscall: seek dispatch; file offset validated" $(OUT)/smoke.log
 							@grep -q "syscall: wait dispatch; child status validated" $(OUT)/smoke.log

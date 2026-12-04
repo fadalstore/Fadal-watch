@@ -6,4 +6,4 @@ ARP probe-ku wuxuu si dhab ah u dhisaa una diraa Ethernet ARP request isagoo mar
 
 FSH user command-ka `fnet-scan arp A.B.C.D` waxaa lagu daray second-page extension mechanism. `.fsh_probe` wuxuu weli ku yaal `0x00200f00` oo aan la dhaqaajin; `.fsh_ext` wuxuu ka bilaabmaa `0x00201000`, waxaana user address-space-ku u map-gareeyaa laba bog oo read-only ah. `fadal install fnet-scan` wuxuu isticmaalaa syscall 40, halka command-ku uu hubiyo package state, validate-gareeyo IPv4-ga, kadibna u yeero syscall 39. Natiijadu si daacad ah ayay u kala saartaa ARP transmit iyo native network unavailable; ma sheeganayso ARP reply ilaa hardware/network evidence la helo.
 
-BIOS iyo UEFI paths waa kala madax-bannaan. Linux/Ubuntu lama isticmaalo guest runtime ahaan. `make -C kernel check` iyo `git diff --check` way gudbeen; UTM ZIP cusub looma samayn milestone-kan.
+BIOS iyo UEFI paths waa kala madax-bannaan. Linux/Ubuntu lama isticmaalo guest runtime ahaan. `make -C kernel check`, `make -C kernel/uefi check`, iyo `git diff --check` way gudbeen. UTM release archive-ka `FadalOS-Phase2.30-UTM-iOS.zip` iyo checksum-kiisa waa la sameeyey iyadoo archive-yadii hore la ilaalinayo.

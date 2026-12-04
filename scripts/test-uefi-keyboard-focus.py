@@ -729,6 +729,26 @@ def run_window_control_checks(process: subprocess.Popen[str], temp: Path,
     print("PASS: Browser Downloads opens in Files and Backspace returns to /home/root.")
 
 
+def run_launcher_card_checks(process: subprocess.Popen[str], screenshot: Path) -> None:
+    mouse = [640, 400]
+    cards = (
+        (140, 270, "Terminal", lambda: ppm_pixel(screenshot, 300, 200) == (10, 16, 30)),
+        (140, 318, "Files", lambda: bytes((216, 234, 255)) in ppm_region(screenshot, 284, 185, 900, 215)),
+        (140, 366, "System", lambda: bytes((216, 234, 255)) in ppm_region(screenshot, 288, 190, 990, 430)),
+        (140, 414, "Browser", lambda: True),
+    )
+    for x, y, name, body_check in cards:
+        click_mouse(process, mouse, x, y)
+        capture_frame(process, screenshot)
+        if ppm_pixel(screenshot, 270, 125) not in ((45, 95, 155), (36, 63, 109)):
+            raise RuntimeError(f"{name} launcher card did not open a focused window")
+        if not body_check():
+            raise RuntimeError(f"{name} launcher card did not render its window body")
+        print(f"PASS: the visible {name} launcher card opened its separate window.")
+        click_mouse(process, mouse, 1211, 115)
+        capture_frame(process, screenshot)
+
+
 def run_window_resize_checks(process: subprocess.Popen[str], temp: Path,
                               screenshot: Path) -> None:
     mouse = [640, 400]
@@ -906,12 +926,16 @@ def main() -> int:
                         help="test bounded Up/Down command history and editor draft restoration")
     parser.add_argument("--window-controls", action="store_true",
                         help="also test terminal minimize/maximize/restore/close with the PS/2 mouse")
+    parser.add_argument("--launcher-cards", action="store_true",
+                        help="also test direct clicks on the desktop launcher cards")
     parser.add_argument("--window-resize", action="store_true",
                         help="also test terminal edge/corner resizing and minimum bounds")
     parser.add_argument("--persistent-home", action="store_true",
                         help="test ESP-backed /home/root files across a guest reboot")
     parser.add_argument("--window-screenshot", type=Path,
                         default=root / "kernel/uefi/out/window-controls.ppm")
+    parser.add_argument("--launcher-screenshot", type=Path,
+                        default=root / "kernel/uefi/out/launcher-cards.ppm")
     parser.add_argument("--resize-screenshot", type=Path,
                         default=root / "kernel/uefi/out/window-resize.ppm")
     parser.add_argument("--scroll-screenshot", type=Path,
@@ -946,6 +970,9 @@ def main() -> int:
     if args.terminal_history:
         args.history_screenshot.parent.mkdir(parents=True, exist_ok=True)
         args.history_screenshot.unlink(missing_ok=True)
+    if args.launcher_cards:
+        args.launcher_screenshot.parent.mkdir(parents=True, exist_ok=True)
+        args.launcher_screenshot.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="fadal-focus-") as temporary:
         temp = Path(temporary)
         # Persistence checks must leave guest writes in the exact image that
@@ -1003,6 +1030,10 @@ def main() -> int:
                 raise RuntimeError("keyboard input leaked to the terminal while desktop had focus")
             if not args.screenshot.is_file() or args.screenshot.stat().st_size < 1024:
                 raise RuntimeError("QEMU did not produce the requested desktop-focus screenshot")
+
+            if args.launcher_cards:
+                run_launcher_card_checks(process, args.launcher_screenshot)
+                print(f"Launcher-card capture: {args.launcher_screenshot.resolve()}")
 
             send_monitor_command(process, "sendkey tab", delay=0.4)
             wait_for_titlebar_color(process, temp / "focus-state.ppm", bytes((45, 95, 155)))

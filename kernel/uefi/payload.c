@@ -1859,6 +1859,50 @@ static void desktop_handle_mouse(const fadal_event *event) {
         start_open = (u8)!start_open;
         input_focus = start_open != 0 ? FOCUS_START_MENU : FOCUS_TERMINAL;
         desktop_status = start_open != 0 ? "START MENU OPEN" : "TERMINAL FOCUSED";
+    } else if (mouse_x >= 54 && mouse_x < 238 && mouse_y >= 252 && mouse_y < 294) {
+        terminal_open = 1;
+        terminal_minimized = 0;
+        terminal_maximized = 0;
+        start_open = 0;
+        input_focus = FOCUS_TERMINAL;
+        desktop_status = "TERMINAL OPEN";
+    } else if (mouse_x >= 54 && mouse_x < 238 && mouse_y >= 300 && mouse_y < 342) {
+        start_open = 0;
+        desktop_app = APP_FILES;
+        desktop_app_minimized = 0;
+        desktop_app_maximized = 0;
+        input_focus = FOCUS_FILES;
+        {
+            const char *root = "/home/root";
+            u32 index;
+            for (index = 0; root[index] != '\0'; index++) files_browser_path[index] = root[index];
+            files_browser_path[index] = '\0';
+        }
+        files_browser_refresh();
+        desktop_status = "FILES OPEN";
+    } else if (mouse_x >= 54 && mouse_x < 238 && mouse_y >= 348 && mouse_y < 390) {
+        start_open = 0;
+        desktop_app = APP_SYSTEM;
+        desktop_app_minimized = 0;
+        desktop_app_maximized = 0;
+        input_focus = FOCUS_SYSTEM;
+        desktop_status = "SYSTEM INFO";
+    } else if (mouse_x >= 54 && mouse_x < 238 && mouse_y >= 396 && mouse_y < 438) {
+        static const char initial_url[] = "http://example.com/";
+        u32 index;
+        start_open = 0;
+        desktop_app = APP_BROWSER;
+        desktop_app_minimized = 0;
+        desktop_app_maximized = 0;
+        input_focus = FOCUS_BROWSER;
+        for (index = 0; index < sizeof(initial_url); index++) browser_url[index] = initial_url[index];
+        browser_url_cursor = f_length(browser_url);
+        browser_url_editing = 0;
+        browser_page_loaded = 0;
+        browser_page_text[0] = '\0';
+        browser_set_status("CLICK ADDRESS TO TYPE OR PRESS ENTER");
+        (void)browser_downloads_ready();
+        desktop_status = "BROWSER OPEN";
     } else if (start_open != 0 && mouse_x >= 38 && mouse_x < 278 &&
                mouse_y >= framebuffer->height - 252 && mouse_y < framebuffer->height - 208) {
         terminal_open = 1;

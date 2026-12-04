@@ -68,6 +68,8 @@ fnet_u8 fnet_get_status(fnet_network_status *status);
 fnet_u8 fnet_firewall_get_rule(fnet_u8 index, fnet_firewall_rule *rule);
 fnet_u8 fnet_self_test(void);
 fnet_u32 fnet_arp_probe(fnet_u32 target_ip);
+/* 0=unavailable, 1=request transmitted/no reply, 2=valid ARP reply cached. */
+fnet_u8 fnet_arp_probe_wait(fnet_u32 target_ip);
 fnet_u8 fnet_arp_receive(const fnet_u8 *frame, fnet_u32 length);
 fnet_u8 fnet_arp_lookup(fnet_u32 ip, fnet_u8 *mac);
 fnet_u8 fnet_ipv4_receive(const fnet_u8 *frame, fnet_u32 length);

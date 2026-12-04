@@ -2370,7 +2370,7 @@ void syscall_interrupt_handler(struct syscall_frame *frame) {
         }
     } else if (frame->eax == SYSCALL_NET_ARP_PROBE) {
         frame->eax = fadalpkg_is_installed("fnet-scan", 9) &&
-            fnet_is_ready() ? fnet_arp_probe(frame->ebx) : 0xffffffff;
+            fnet_is_ready() ? fnet_arp_probe_wait(frame->ebx) : 0;
     } else if (frame->eax == SYSCALL_PACKAGE_INSTALL_SCAN) {
         frame->eax = fadalpkg_install_fnet_scan() ? 0 : 0xffffffff;
         if (frame->eax == 0) {

@@ -220,6 +220,16 @@ fnet_u32 fnet_arp_probe(fnet_u32 target_ip) {
     if (!fnet_firewall_audit(FNET_FIREWALL_EGRESS, 0, local_ip, target_ip, 0, 0)) return 0;
     return rtl8139_tx(frame, 60);
 }
+fnet_u8 fnet_arp_probe_wait(fnet_u32 target_ip) {
+    fnet_u8 mac[6];
+    if (fnet_arp_probe(target_ip) == 0) return 0;
+    /* Bound the receive work: this is a syscall tool operation, not a boot loop. */
+    for (fnet_u32 attempt = 0; attempt < 32; attempt++) {
+        fnet_poll();
+        if (fnet_arp_lookup(target_ip, mac)) return 2;
+    }
+    return 1;
+}
 fnet_u8 fnet_arp_receive(const fnet_u8 *frame, fnet_u32 length) {
     if (!ready || frame == (const fnet_u8 *)0 || length < ARP_FRAME_LENGTH ||
         get16(frame + 12) != ETH_ARP || get16(frame + 14) != ARP_ETHERNET ||

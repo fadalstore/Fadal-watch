@@ -146,6 +146,8 @@ static const char fsh_scan_unavailable[] __attribute__((section(".fsh_ext.rodata
     "fnet-scan: native network unavailable\n";
 static const char fsh_scan_sent[] __attribute__((section(".fsh_ext.rodata"))) =
     "fnet-scan: ARP request transmitted\n";
+static const char fsh_scan_reply[] __attribute__((section(".fsh_ext.rodata"))) =
+    "fnet-scan: ARP reply received\n";
 static const char fsh_help[] __attribute__((section(".fsh_ext.rodata"))) =
     "commands: help login passwd whoami mount ls cat stat fscan fnet-scan github fadal KERNEL.TXT exit\n";
 static const char fsh_scan_installed[] __attribute__((section(".fsh_ext.rodata"))) =
@@ -195,8 +197,11 @@ static void fsh_fnet_scan_command(const char *line, u32 length) {
             cursor++;
         }
     }
-    if (fsh_syscall3(SYSCALL_NET_ARP_PROBE, address, 0, 0) == 0) {
+    u32 result = fsh_syscall3(SYSCALL_NET_ARP_PROBE, address, 0, 0);
+    if (result == 0) {
         fsh_write(fsh_scan_unavailable);
+    } else if (result == 2) {
+        fsh_write(fsh_scan_reply);
     } else {
         fsh_write(fsh_scan_sent);
     }

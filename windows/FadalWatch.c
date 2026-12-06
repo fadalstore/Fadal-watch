@@ -8,6 +8,10 @@ static void show_error(const char *message) {
     MessageBoxA(NULL, message, "FadalOS Windows Launcher", MB_OK | MB_ICONERROR);
 }
 
+static void show_info(const char *message) {
+    MessageBoxA(NULL, message, "FadalOS Windows Launcher", MB_OK | MB_ICONINFORMATION);
+}
+
 static int file_exists(const char *path) {
     DWORD attrs = GetFileAttributesA(path);
     return attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
@@ -95,7 +99,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     }
     if (!find_qemu(qemu, sizeof(qemu), bundle_dir)) {
         open_qemu_setup(bundle_dir);
-        show_error("QEMU was not found. The FadalOS QEMU setup helper has been opened.\n\nFinish the QEMU installation, then run FadalWatch.exe again.");
+        show_info("QEMU is not installed yet. The FadalOS setup window is downloading and installing it now.\n\nWait for the installer and Windows UAC prompt to finish, then run FadalWatch.exe again.");
         return 1;
     }
     if (!quote_arg(quoted_qemu, sizeof(quoted_qemu), qemu) || !quote_arg(quoted_image, sizeof(quoted_image), image)) {

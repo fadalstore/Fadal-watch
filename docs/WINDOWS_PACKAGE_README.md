@@ -8,7 +8,7 @@ QEMU waa inuu noqdaa installation buuxa. Haddii Windows soo bandhigo `libcrypto-
 
 ## Hal mar diyaarinta Windows
 
-ZIP-kan wuxuu wataa launcher-ka FadalOS iyo disk image-ka FadalOS. QEMU waa mashruuc third-party ah, sidaas darteed installer-kiisa lama isku dhex darin ZIP-kan. Haddii helper-ku aanu shaqayn, ka soo dejiso QEMU Windows x64 ilaha rasmiga ah ee QEMU download page-ka:
+ZIP-kan wuxuu wataa launcher-ka FadalOS iyo disk image-ka FadalOS. Full ZIP-ga `FadalOS-Phase2.37-Windows-x64-Full.zip` wuxuu sidoo kale wataa installer-ka QEMU Windows x64 ee rasmiga ah, si setup-ku u shaqeeyo xitaa iyadoo aan download kale la samayn. QEMU waa mashruuc third-party ah. Haddii aad isticmaalayso ZIP yar oo aan installer-ka wadan, helper-ku wuxuu ka soo dejisanayaa QEMU Windows x64 ilaha rasmiga ah ee QEMU download page-ka:
 
 <https://www.qemu.org/download/>
 

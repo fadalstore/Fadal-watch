@@ -3,8 +3,12 @@ setlocal EnableExtensions
 set "QEMU_URL=https://qemu.weilnetz.de/w64/qemu-w64-setup-20261201.exe"
 set "QEMU_SHA512=ff4f511e5807c0d6ea4138f0c2b1299506ab40f8bf4cb77dd80b3afa7dd603e24aed97a34639b610ae340d60bddeb0257462695d83e76a8abeb253662485111f"
 set "QEMU_FILE=%TEMP%\qemu-w64-setup-20261201.exe"
+set "BUNDLED_QEMU=%~dp0qemu-w64-setup-20261201.exe"
 
-if exist "%QEMU_FILE%" (
+if exist "%BUNDLED_QEMU%" (
+  echo FadalOS: using the bundled official QEMU installer...
+  copy /y "%BUNDLED_QEMU%" "%QEMU_FILE%" >nul
+) else if exist "%QEMU_FILE%" (
   echo FadalOS: checking the cached QEMU installer...
 ) else (
   echo FadalOS: downloading the official QEMU Windows x64 installer (about 196 MB)...

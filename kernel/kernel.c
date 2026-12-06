@@ -12,6 +12,7 @@
 #include "identity.h"
 #include "auth.h"
 #include "fadalpkg.h"
+#include "fcap.h"
 #include "fsh_probe_abi.h"
 
 typedef unsigned char u8;
@@ -2546,7 +2547,15 @@ void syscall_interrupt_handler(struct syscall_frame *frame) {
 __attribute__((section(".text.entry"), used))
 void kernel_main(void) {
     serial_init();
+    fcap_init();
+    u8 capability_self_test = fcap_self_test();
+    fcap_init();
+    kernel_write(capability_self_test ?
+        "capabilities: bounded registry self-test passed\n" :
+        "capabilities: bounded registry self-test failed\n");
     vga_clear();
+    fcap_set_state(FCAP_VGA, FCAP_INITIALIZED, 0x56474131u);
+    fcap_set_state(FCAP_VGA, FCAP_READY, 0x56474132u);
     auth_init();
     kernel_log(1, "structured logging online\n");
 
@@ -2557,7 +2566,11 @@ void kernel_main(void) {
     kernel_write("status: boot path verified\n");
     kernel_write("terminal: FSH login, root role, password change, and hidden echo online\n");
     memory_init();
+    fcap_set_state(FCAP_MEMORY, FCAP_INITIALIZED, memory_map_valid ? 0x45483230u : 0x46423136u);
+    fcap_set_state(FCAP_MEMORY, FCAP_READY, memory_map_valid ? 0x45483231u : 0x46423137u);
     smp_probe();
+    fcap_set_state(FCAP_CPU, FCAP_INITIALIZED, smp_cpu_count);
+    fcap_set_state(FCAP_CPU, FCAP_READY, smp_cpu_count);
     smp_startup_prepare();
     ramdisk_init();
     ramdisk_u8 ramdisk_write_buffer[RAMDISK_SECTOR_SIZE];
@@ -2586,6 +2599,8 @@ void kernel_main(void) {
         "smp: AP startup guarded; single-BSP IPI path armed\n" :
         "smp: AP startup/IPI path attempted\n");
     if (ata_identify(ata_identify_buffer)) {
+        fcap_set_state(FCAP_ATA, FCAP_INITIALIZED, 0x41544131u);
+        fcap_set_state(FCAP_ATA, FCAP_READY, 0x41544132u);
         kernel_write("disk: ATA primary-master IDENTIFY passed\n");
     } else {
         kernel_write("disk: ATA primary-master IDENTIFY failed\n");
@@ -2951,6 +2966,8 @@ void kernel_main(void) {
         kernel_write(")\n");
         rtl8139_reported = 1;
         if (fnet_init() && fnet_self_test()) {
+            fcap_set_state(FCAP_RTL8139, FCAP_INITIALIZED, rtl8139_irq());
+            fcap_set_state(FCAP_RTL8139, FCAP_READY, rtl8139_irq());
             fnet_network_status network_status;
             kernel_write("network: Ethernet II + ARP + IPv4 checksum foundation passed\n");
             kernel_write("network: ARP reply parser and cache self-test passed\n");
@@ -3002,6 +3019,8 @@ void kernel_main(void) {
     kernel_write(keyboard_translation_self_test() ?
         "keyboard: Shift, Caps Lock, and US punctuation map passed\n" :
         "keyboard: Shift/Caps Lock translation self-test failed\n");
+    fcap_set_state(FCAP_PS2, FCAP_INITIALIZED, 0x50533231u);
+    fcap_set_state(FCAP_PS2, FCAP_READY, 0x50533232u);
     kernel_write("keyboard: PS/2 IRQ1 interactive shell online\n");
     kernel_write("shell: FSH disk executable selected\n");
     shell_init();

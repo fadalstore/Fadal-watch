@@ -4,6 +4,8 @@
 
 Haddii QEMU uusan laptop-ka ku jirin, launcher-ku wuxuu si toos ah u furaa `FadalWatch-Install-QEMU.cmd`. Helper-ku wuxuu soo dejistaa QEMU Windows x64 installer-ka rasmiga ah, wuxuu muujiyaa download progress iyo retries, wuxuu hubiyaa SHA-512 checksum-ka, kadibna wuxuu bilaabaa installer-ka. Haddii installer hore loo soo dejiyey, wuxuu marka hore hubiyaa cache-ga si uusan mar kale u soo dejin. Marka rakibiddu dhammaato, fur `FadalWatch.exe` mar kale.
 
+QEMU waa inuu noqdaa installation buuxa. Haddii Windows soo bandhigo `libcrypto-3-x64.dll` ama `libssl-3-x64.dll` missing, ha koobiyeeyn `qemu-system-i386.exe` oo keliya; ka saar QEMU-ga aan dhamaystirnayn oo ku rakib installer-ka buuxa. Launcher-ku hadda wuxuu hubiyaa DLL-yadan oo ma dooranayo QEMU executable aan dhammaystirnayn.
+
 ## Hal mar diyaarinta Windows
 
 ZIP-kan wuxuu wataa launcher-ka FadalOS iyo disk image-ka FadalOS. QEMU waa mashruuc third-party ah, sidaas darteed installer-kiisa lama isku dhex darin ZIP-kan. Haddii helper-ku aanu shaqayn, ka soo dejiso QEMU Windows x64 ilaha rasmiga ah ee QEMU download page-ka:

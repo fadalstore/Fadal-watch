@@ -24,14 +24,32 @@ static int join_path(char *out, size_t capacity, const char *dir, const char *na
     return written >= 0 && (size_t)written < capacity;
 }
 
+static int qemu_runtime_present(const char *qemu_path) {
+    char directory[MAX_PATH];
+    char dll[MAX_PATH];
+    char *last_slash;
+    strncpy(directory, qemu_path, sizeof(directory) - 1);
+    directory[sizeof(directory) - 1] = '\0';
+    last_slash = strrchr(directory, '\\');
+    if (!last_slash) last_slash = strrchr(directory, '/');
+    if (!last_slash) return 0;
+    *last_slash = '\0';
+    if (!join_path(dll, sizeof(dll), directory, "libcrypto-3-x64.dll") || !file_exists(dll)) return 0;
+    if (!join_path(dll, sizeof(dll), directory, "libssl-3-x64.dll") || !file_exists(dll)) return 0;
+    return 1;
+}
+
+static int accept_qemu(char *out, size_t capacity, const char *candidate) {
+    if (!file_exists(candidate) || !qemu_runtime_present(candidate)) return 0;
+    strncpy(out, candidate, capacity - 1);
+    out[capacity - 1] = '\0';
+    return 1;
+}
+
 static int find_qemu(char *out, size_t capacity, const char *bundle_dir) {
     char candidate[MAX_PATH];
-    if (join_path(candidate, sizeof(candidate), bundle_dir, "qemu-system-i386.exe") && file_exists(candidate)) {
-        strncpy(out, candidate, capacity - 1);
-        out[capacity - 1] = '\0';
-        return 1;
-    }
-    if (SearchPathA(NULL, "qemu-system-i386.exe", NULL, (DWORD)capacity, out, NULL) != 0) return 1;
+    if (join_path(candidate, sizeof(candidate), bundle_dir, "qemu-system-i386.exe") && accept_qemu(out, capacity, candidate)) return 1;
+    if (SearchPathA(NULL, "qemu-system-i386.exe", NULL, sizeof(candidate), candidate, NULL) != 0 && accept_qemu(out, capacity, candidate)) return 1;
     {
         const char *known[] = {
             "C:\\Program Files\\qemu\\qemu-system-i386.exe",
@@ -41,11 +59,7 @@ static int find_qemu(char *out, size_t capacity, const char *bundle_dir) {
         };
         size_t i;
         for (i = 0; i < sizeof(known) / sizeof(known[0]); ++i) {
-            if (file_exists(known[i])) {
-                strncpy(out, known[i], capacity - 1);
-                out[capacity - 1] = '\0';
-                return 1;
-            }
+            if (accept_qemu(out, capacity, known[i])) return 1;
         }
     }
     return 0;

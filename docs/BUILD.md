@@ -420,7 +420,7 @@ disk image without changing the freestanding guest runtime:
 
 ```sh
 scripts/package-windows.sh
-sha256sum -c FadalOS-Phase2.35-Windows-x64.zip.sha256
+sha256sum -c FadalOS-Phase2.36-Windows-x64.zip.sha256
 ```
 
 The launcher starts QEMU with the same RTL8139 and QEMU user-networking path as

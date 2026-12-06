@@ -2,9 +2,11 @@
 
 `FadalWatch.exe` waa launcher Win32 ah oo si gaar ah loogu sameeyey FadalOS. Double-click ku samee `FadalWatch.exe`; wuxuu ka raadinayaa `qemu-system-i386.exe` marka hore isla folder-ka ZIP-ga, kadibna PATH-ka Windows iyo meelaha caadiga ah ee QEMU lagu rakibo. Wuxuu bilaabayaa `fadal-kernel.img` isagoo adeegsanaya FadalOS BIOS kernel, 64 MiB RAM, RTL8139 NIC, iyo QEMU user networking.
 
+Haddii QEMU uusan laptop-ka ku jirin, launcher-ku wuxuu si toos ah u furaa `FadalWatch-Install-QEMU.cmd`. Helper-ku wuxuu soo dejistaa QEMU Windows x64 installer-ka rasmiga ah, wuxuu hubiyaa SHA-512 checksum-ka, kadibna wuxuu bilaabaa installer-ka. Marka rakibiddu dhammaato, fur `FadalWatch.exe` mar kale.
+
 ## Hal mar diyaarinta Windows
 
-ZIP-kan wuxuu wataa launcher-ka FadalOS iyo disk image-ka FadalOS. QEMU waa mashruuc third-party ah, sidaas darteed installer-kiisa lama isku dhex darin ZIP-kan. Ka soo dejiso QEMU Windows x64 ilaha rasmiga ah ee QEMU download page-ka:
+ZIP-kan wuxuu wataa launcher-ka FadalOS iyo disk image-ka FadalOS. QEMU waa mashruuc third-party ah, sidaas darteed installer-kiisa lama isku dhex darin ZIP-kan. Haddii helper-ku aanu shaqayn, ka soo dejiso QEMU Windows x64 ilaha rasmiga ah ee QEMU download page-ka:
 
 <https://www.qemu.org/download/>
 
@@ -25,6 +27,7 @@ fnet-scan arp 10.0.2.2
 ## Faylasha
 
 - `FadalWatch.exe` — launcher-ka Windows x64.
+- `FadalWatch-Install-QEMU.cmd` — verified QEMU setup helper haddii QEMU maqan yahay.
 - `fadal-kernel.img` — disk image-ka BIOS FadalOS.
 - `FadalWatch-console.cmd` — fallback command-line launcher.
 - `SHA256SUMS` — hashes-ka launcher-ka iyo image-ka.

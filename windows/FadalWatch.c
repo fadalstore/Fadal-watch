@@ -1,5 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <shellapi.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -51,6 +52,13 @@ static int quote_arg(char *out, size_t capacity, const char *value) {
     return written >= 0 && (size_t)written < capacity;
 }
 
+static void open_qemu_setup(const char *bundle_dir) {
+    char setup[MAX_PATH];
+    if (join_path(setup, sizeof(setup), bundle_dir, "FadalWatch-Install-QEMU.cmd") && file_exists(setup)) {
+        ShellExecuteA(NULL, "open", setup, NULL, bundle_dir, SW_SHOWNORMAL);
+    }
+}
+
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show) {
     char module[MAX_PATH];
     char bundle_dir[MAX_PATH];
@@ -86,7 +94,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
         return 1;
     }
     if (!find_qemu(qemu, sizeof(qemu), bundle_dir)) {
-        show_error("QEMU was not found. Install the official Windows 64-bit QEMU package, then run FadalWatch.exe again.\n\nhttps://www.qemu.org/download/");
+        open_qemu_setup(bundle_dir);
+        show_error("QEMU was not found. The FadalOS QEMU setup helper has been opened.\n\nFinish the QEMU installation, then run FadalWatch.exe again.");
         return 1;
     }
     if (!quote_arg(quoted_qemu, sizeof(quoted_qemu), qemu) || !quote_arg(quoted_image, sizeof(quoted_image), image)) {

@@ -420,14 +420,16 @@ disk image without changing the freestanding guest runtime:
 
 ```sh
 scripts/package-windows.sh
-sha256sum -c FadalOS-Phase2.32-Windows-x64.zip.sha256
+sha256sum -c FadalOS-Phase2.33-Windows-x64.zip.sha256
 ```
 
 The launcher starts QEMU with the same RTL8139 and QEMU user-networking path as
 the BIOS test. QEMU's Windows installer is intentionally not vendored into the
 FadalOS ZIP; install the official Windows x64 QEMU package once, or place a
 portable `qemu-system-i386.exe` next to `FadalWatch.exe`. See
-`docs/WINDOWS_PACKAGE_README.md` for the exact runtime behavior and limits.
+`docs/WINDOWS_PACKAGE_README.md` for the exact runtime behavior and limits. If
+QEMU is absent on Windows, the package's `FadalWatch-Install-QEMU.cmd` helper
+downloads the official installer and verifies its SHA-512 before launching it.
 
 ## Artifacts
 

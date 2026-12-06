@@ -413,6 +413,22 @@ the ARP parser/cache self-test, and IPv4 receive/next-hop routing. The command
 does not prove that the guest can browse the Internet; it verifies the native
 driver and protocol foundation currently implemented by FadalOS.
 
+## Windows x64 launcher package
+
+The Windows package builds a real Win32 launcher and bundles the verified BIOS
+disk image without changing the freestanding guest runtime:
+
+```sh
+scripts/package-windows.sh
+sha256sum -c FadalOS-Phase2.32-Windows-x64.zip.sha256
+```
+
+The launcher starts QEMU with the same RTL8139 and QEMU user-networking path as
+the BIOS test. QEMU's Windows installer is intentionally not vendored into the
+FadalOS ZIP; install the official Windows x64 QEMU package once, or place a
+portable `qemu-system-i386.exe` next to `FadalWatch.exe`. See
+`docs/WINDOWS_PACKAGE_README.md` for the exact runtime behavior and limits.
+
 ## Artifacts
 
 Build output belongs in `kernel/out` and `kernel/uefi/out`. Release-like copies belong in `artifacts`. Generated output should not be hand-edited or committed unless it is an explicitly versioned distribution artifact. Use the repository scripts to regenerate images.

@@ -2085,7 +2085,18 @@ static u32 tty_read_available(u8 *output, u32 capacity) {
         __asm__ volatile ("sti" : : : "memory");
         return 0xffffffff;
     }
-    u32 amount = tty_count < capacity ? tty_count : capacity;
+    u32 amount = 0;
+    u32 scan_index = tty_read_index;
+    while (amount < tty_count && amount < capacity && tty_buffer[scan_index] != '\n') {
+        scan_index = (scan_index + 1) % TTY_BUFFER_SIZE;
+        amount++;
+    }
+    if (amount >= tty_count || amount >= capacity) {
+        spin_unlock(&tty_lock);
+        __asm__ volatile ("sti" : : : "memory");
+        return 0xffffffff;
+    }
+    amount++;
     for (u32 index = 0; index < amount; index++) {
         output[index] = (u8)tty_buffer[tty_read_index];
         tty_read_index = (tty_read_index + 1) % TTY_BUFFER_SIZE;

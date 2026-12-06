@@ -2,7 +2,7 @@
 
 `FadalWatch.exe` waa launcher Win32 ah oo si gaar ah loogu sameeyey FadalOS. Double-click ku samee `FadalWatch.exe`; wuxuu ka raadinayaa `qemu-system-i386.exe` marka hore isla folder-ka ZIP-ga, kadibna PATH-ka Windows iyo meelaha caadiga ah ee QEMU lagu rakibo. Wuxuu bilaabayaa `fadal-kernel.img` isagoo adeegsanaya FadalOS BIOS kernel, 64 MiB RAM, RTL8139 NIC, iyo QEMU user networking.
 
-Haddii QEMU uusan laptop-ka ku jirin, launcher-ku wuxuu si toos ah u furaa `FadalWatch-Install-QEMU.cmd`. Helper-ku wuxuu soo dejistaa QEMU Windows x64 installer-ka rasmiga ah, wuxuu hubiyaa SHA-512 checksum-ka, kadibna wuxuu bilaabaa installer-ka. Marka rakibiddu dhammaato, fur `FadalWatch.exe` mar kale.
+Haddii QEMU uusan laptop-ka ku jirin, launcher-ku wuxuu si toos ah u furaa `FadalWatch-Install-QEMU.cmd`. Helper-ku wuxuu soo dejistaa QEMU Windows x64 installer-ka rasmiga ah, wuxuu muujiyaa download progress iyo retries, wuxuu hubiyaa SHA-512 checksum-ka, kadibna wuxuu bilaabaa installer-ka. Haddii installer hore loo soo dejiyey, wuxuu marka hore hubiyaa cache-ga si uusan mar kale u soo dejin. Marka rakibiddu dhammaato, fur `FadalWatch.exe` mar kale.
 
 ## Hal mar diyaarinta Windows
 

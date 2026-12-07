@@ -1,37 +1,44 @@
-# FadalOS Windows x64 package
+# FadalOS Windows x64 graphical package
 
-`FadalWatch.exe` waa launcher Win32 ah oo si gaar ah loogu sameeyey FadalOS. Double-click ku samee `FadalWatch.exe`; wuxuu ka raadinayaa `qemu-system-i386.exe` marka hore isla folder-ka ZIP-ga, kadibna PATH-ka Windows iyo meelaha caadiga ah ee QEMU lagu rakibo. Wuxuu bilaabayaa `fadal-kernel.img` isagoo adeegsanaya FadalOS BIOS kernel, 64 MiB RAM, RTL8139 NIC, iyo QEMU user networking.
+`FadalWatch.exe` waa launcher Win32 ah oo si gaar ah loogu sameeyey FadalOS. Double-click ku samee `FadalWatch.exe`; default ahaan wuxuu furayaa FadalOS x86-64 UEFI graphical desktop gudaha QEMU, isagoo adeegsanaya window muuqata oo leh Dragon splash, top bar, taskbar, Files, System, Browser iyo Terminal windows. Ujeeddadu waa in FadalOS Windows-ka uga furmo sida laptop/desktop OS la isticmaali karo, ee uusan u ekaan terminal QEMU oo keliya.
 
-Haddii QEMU uusan laptop-ka ku jirin, launcher-ku wuxuu si toos ah u furaa `FadalWatch-Install-QEMU.cmd`. Helper-ku wuxuu soo dejistaa QEMU Windows x64 installer-ka rasmiga ah, wuxuu muujiyaa download progress iyo retries, wuxuu hubiyaa SHA-512 checksum-ka, kadibna wuxuu bilaabaa installer-ka. Haddii installer hore loo soo dejiyey, wuxuu marka hore hubiyaa cache-ga si uusan mar kale u soo dejin. Marka rakibiddu dhammaato, fur `FadalWatch.exe` mar kale.
+Windows-ku waa host-ka haya launcher-ka iyo QEMU oo keliya. Guest runtime-ka FadalOS wuxuu ku shaqeeyaa FadalOS-native UEFI payload; Linux, Ubuntu ama Debian guest runtime ahaan looma isticmaalo.
 
-QEMU waa inuu noqdaa installation buuxa. Haddii Windows soo bandhigo `libcrypto-3-x64.dll` ama `libssl-3-x64.dll` missing, ha koobiyeeyn `qemu-system-i386.exe` oo keliya; ka saar QEMU-ga aan dhamaystirnayn oo ku rakib installer-ka buuxa. Launcher-ku hadda wuxuu hubiyaa DLL-yadan oo ma dooranayo QEMU executable aan dhammaystirnayn.
+## Default graphical boot
+
+Launcher-ku wuxuu raadiyaa `qemu-system-x86_64.exe`, wuxuu isticmaalaa `fadal-uefi.img`, wuxuuna ku daraa `OVMF_CODE.fd` si UEFI desktop-ku si toos ah u kaco. QEMU waxaa lagu bilaabaa q35 machine, 128 MiB RAM, RTL8139 virtual NIC, QEMU user networking iyo graphical display.
+
+Haddii user-ku u baahdo BIOS kernel-ka, waxaa la isticmaali karaa:
+
+```text
+FadalWatch.exe --bios
+```
+
+`--bios` wuxuu bilaabaa `qemu-system-i386.exe` iyo `fadal-kernel.img`. `FadalWatch-console.cmd` waa fallback-ka BIOS command-line launcher-ka.
 
 ## Hal mar diyaarinta Windows
 
-ZIP-kan wuxuu wataa launcher-ka FadalOS iyo disk image-ka FadalOS. Full ZIP-ga `FadalOS-Phase2.37-Windows-x64-Full.zip` wuxuu sidoo kale wataa installer-ka QEMU Windows x64 ee rasmiga ah, si setup-ku u shaqeeyo xitaa iyadoo aan download kale la samayn. QEMU waa mashruuc third-party ah. Haddii aad isticmaalayso ZIP yar oo aan installer-ka wadan, helper-ku wuxuu ka soo dejisanayaa QEMU Windows x64 ilaha rasmiga ah ee QEMU download page-ka:
+Haddii QEMU uusan laptop-ka ku jirin, launcher-ku wuxuu furaa `FadalWatch-Install-QEMU.cmd`. Helper-ku wuxuu soo dejistaa QEMU Windows x64 installer-ka rasmiga ah, wuxuu muujiyaa progress iyo retries, wuxuu xaqiijiyaa SHA-512, kadibna wuxuu bilaabaa installer-ka. Full ZIP-ga P2.39 wuxuu sidoo kale wataa installer-ka QEMU Windows x64 si setup-ku u shaqeeyo iyadoo download kale aan loo baahnayn.
 
-<https://www.qemu.org/download/>
+QEMU waa third-party software, waxaana loo baahan yahay installation buuxa. Haddii Windows soo bandhigo `libcrypto-3-x64.dll` ama `libssl-3-x64.dll` missing, ha koobiyeeyn executable-ka oo keliya; ku rakib QEMU installer-ka oo dhammaystiran.
 
-Bogga rasmiga ahi wuxuu Windows users u tilmaamaa Stefan Weil's 64-bit installers. Ku rakib QEMU, kadibna fur `FadalWatch.exe` mar kasta oo aad rabto FadalOS. Haddii aad haysato portable QEMU, ku rid `qemu-system-i386.exe` isla folder-ka `FadalWatch.exe`.
+## Faylasha package-ka
 
-## Waxa uu yahay iyo waxa uusan ahayn
+- `FadalWatch.exe` — default graphical UEFI launcher.
+- `fadal-uefi.img` — FadalOS UEFI desktop image.
+- `OVMF_CODE.fd` — UEFI firmware code image.
+- `fadal-kernel.img` — BIOS fallback image.
+- `FadalWatch-console.cmd` — BIOS console fallback.
+- `FadalWatch-Install-QEMU.cmd` — verified QEMU setup helper.
+- `qemu-w64-setup-20261201.exe` — official QEMU Windows x64 installer.
+- `SHA256SUMS` — checksums-ka files-ka muhiimka ah.
 
-FadalOS gudaha QEMU wuxuu boot-gareeyaa kernel freestanding ah oo aan Linux ama Ubuntu guest runtime ahaan u adeegsan. Windows-ku wuxuu halkan yahay host-ka keliya ee haya QEMU iyo launcher-ka. BIOS iyo UEFI paths-ka FadalOS waxay sii ahaanayaan kuwo kala madax-bannaan; package-kan Windows wuxuu hadda bilaabaa BIOS path-ka la tijaabiyey.
+## Waxa muuqaal ahaan laga filan karo
 
-QEMU `user` networking waa NAT packet transport, ma aha host L2 bridge. Waxay u saamaxaysaa RTL8139-ga FadalOS inuu helo virtual network iyo gateway caadi ahaan `10.0.2.2`; ma caddaynayso in FadalOS uu leeyahay DNS, HTTPS/TLS, ama browser Internet oo dhammaystiran. Gudaha FadalOS waxaad ku tijaabin kartaa:
+UEFI desktop-ku wuxuu leeyahay Dragon startup splash, blue workspace, top bar, taskbar/Start launcher iyo floating windows. Files wuxuu maamulaa persistent `/home/root` tree; System wuxuu soo bandhigaa UEFI/GOP iyo capabilities; Browser-ku waa bounded native HTTP text browser; Terminal-ku wuxuu leeyahay command editor, history, selection, mouse input iyo window controls.
 
-```text
-fadal install fnet-utils
-fadal install fnet-scan
-fnet-scan arp 10.0.2.2
-```
+Muuqaalka waa FadalOS-native oo si gaar ah loo dhisay, laakiin weli waa emulator package ku shaqeeya QEMU. Sidaa darteed ma aha Windows kernel driver ama native bare-metal Windows executable. FadalOS guest runtime-ku se ma isticmaalo Linux/Ubuntu/Debian.
 
-## Faylasha
+## Network iyo xuduudaha capability-ga
 
-- `FadalWatch.exe` — launcher-ka Windows x64.
-- `FadalWatch-Install-QEMU.cmd` — verified QEMU setup helper haddii QEMU maqan yahay.
-- `fadal-kernel.img` — disk image-ka BIOS FadalOS.
-- `FadalWatch-console.cmd` — fallback command-line launcher.
-- `SHA256SUMS` — hashes-ka launcher-ka iyo image-ka.
-
-Qalabka source-ka ah iyo habka dib loogu dhiso ZIP-kan waxay ku jiraan repository-ga Fadal-watch. QEMU laftiisa wuxuu leeyahay ruqsad iyo distribution terms u gaar ah; eeg QEMU project documentation haddii aad dib u qaybiso binary-gaas.
+UEFI path-ku wuxuu isticmaalaa firmware-backed SNP/HTTP capabilities. BIOS fallback-ku wuxuu isticmaalaa native RTL8139 path. QEMU user networking waa NAT packet transport, ma aha host L2 bridge. Network, radio, telephone, tower ama satellite capabilities lama sheeganayo ilaa driver, protocol, permissions iyo hardware evidence dhab ah la helo.

@@ -49,3 +49,7 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Large local distribution artifacts (publish outside normal Git history)
+/FadalOS-Phase*-Windows-x64-Full.zip
+/FadalOS-Phase*-Windows-x64-Full.zip.sha256

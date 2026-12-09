@@ -3,11 +3,11 @@
 #   boot.c   - efi_main() and the UEFI-to-kernel handoff
 #   boot.ld  - GNU-EFI linker script, usually elf_x86_64_efi.lds
 
-CC ?= gcc
-LD ?= ld
-OBJCOPY ?= objcopy
-OBJDUMP ?= objdump
-NM ?= nm
+CC := $(firstword $(wildcard /usr/bin/x86_64-linux-gnu-gcc /usr/bin/gcc))
+LD := $(firstword $(wildcard /usr/bin/x86_64-linux-gnu-ld /usr/bin/ld))
+OBJCOPY := $(firstword $(wildcard /usr/bin/x86_64-linux-gnu-objcopy /usr/bin/objcopy))
+OBJDUMP := $(firstword $(wildcard /usr/bin/x86_64-linux-gnu-objdump /usr/bin/objdump))
+NM := $(firstword $(wildcard /usr/bin/x86_64-linux-gnu-nm /usr/bin/nm))
 FILE ?= file
 
 OUT ?= out
@@ -42,14 +42,18 @@ QEMU ?= qemu-system-x86_64
 OVMF_CODE ?= /usr/share/OVMF/OVMF_CODE_4M.fd
 OVMF_VARS ?= /usr/share/OVMF/OVMF_VARS_4M.fd
 
-# Override these when the distribution installs GNU-EFI elsewhere.
-EFI_INC ?= /usr/include/efi
+# Set EFI_ROOT to a staged GNU-EFI tree when the host package is unavailable.
+# For example: EFI_ROOT=$$PWD/.toolchains/gnu-efi-amd64
+EFI_ROOT ?=
+EFI_INC ?= $(if $(EFI_ROOT),$(EFI_ROOT)/usr/include/efi,/usr/include/efi)
 EFI_ARCH_INC ?= $(EFI_INC)/x86_64
 EFI_CRT ?= $(firstword $(wildcard \
+	$(if $(EFI_ROOT),$(EFI_ROOT)/usr/lib/crt0-efi-x86_64.o,) \
 	/usr/lib/crt0-efi-x86_64.o \
 	/usr/lib64/crt0-efi-x86_64.o \
 	/usr/lib/x86_64-linux-gnu/crt0-efi-x86_64.o))
 EFI_LDSCRIPT ?= $(firstword $(wildcard \
+	$(if $(EFI_ROOT),$(EFI_ROOT)/usr/lib/elf_x86_64_efi.lds,) \
 	/usr/lib/elf_x86_64_efi.lds \
 	/usr/lib64/elf_x86_64_efi.lds \
 	/usr/lib/x86_64-linux-gnu/elf_x86_64_efi.lds))

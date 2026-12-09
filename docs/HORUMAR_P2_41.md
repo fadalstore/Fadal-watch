@@ -16,11 +16,17 @@ Start menu-ga waxaa lagu daray labada entry ee cusub. Desktop workspace-gana wax
 
 ## Tijaabooyin
 
-UEFI payload-ka waxaa lagu compile-gareeyey cross-toolchain-ka x86_64, waxaana la xaqiijiyey FDL64 v3 header patch iyo cabbirka payload-ka. BIOS `make -C kernel clean check` wuxuu gudbay, oo ay ku jiraan independence guard, kernel-size guard, boot smoke test, memory-window test iyo protection checks.
+UEFI loader-ka iyo payload-ka waxaa lagu dhisay cross-toolchain-ka x86_64. GNU-EFI amd64 waxaa si local ah looga soo saaray Ubuntu archive, sababtoo ah ports source-ka ARM64 ma bixin amd64 package indexes. Waxaa la xaqiijiyey FDL64 v3 header patch, cabbirka payload-ka iyo PE32+ x86-64 UEFI output-ka.
 
-Regression script-ka `test-uefi-keyboard-focus.py` waxaa lagu daray checks gaar ah oo loogu talagalay Start > Modules, Start > Settings iyo labada launcher card. Python syntax check iyo `git diff --check` way gudbeen.
+Full UEFI/QEMU build iyo validation way gudbeen. Makefile-ka hadda wuxuu si toos ah u doortaa x86_64 cross-tools marka ay jiraan, wuxuuna aqbalaa `EFI_ROOT` si staged GNU-EFI tree loogu isticmaalo hal variable.
 
-Full UEFI/QEMU regression-ka lama ordi karin deegaanka build-ka maanta, sababtoo ah GNU-EFI `crt0-efi-x86_64.o` iyo `elf_x86_64_efi.lds` kuma jiraan sandbox-ka. OVMF iyo QEMU way jiraan. Lama sheegin in test-ka QEMU uu gudbay ilaa artifacts-ka GNU-EFI la helo.
+BIOS `make -C kernel clean check` wuxuu gudbay, oo ay ku jiraan independence guard, kernel-size guard, boot smoke test, memory-window test iyo protection checks.
+
+Regression script-ka `test-uefi-keyboard-focus.py` waxaa lagu daray checks gaar ah oo loogu talagalay Start > Modules, Start > Settings iyo labada launcher card. `test-launcher-cards` wuxuu gudbay dhammaan lixda app: Terminal, Files, System, Browser, Modules iyo Settings.
+
+`test-window-controls` wuxuu gudbay. Tijaabadu waxay xaqiijisay Start > Files, Start > System, Start > Browser, Start > Modules iyo Start > Settings, iyo sidoo kale window controls, keyboard focus, downloads, scrolling iyo persistent-home navigation. Intii tijaabada lagu jiray waxaa la saxay routing-ka si Start menu-gu uusan terminal body-gu u qaban clicks-ka menu-ga.
+
+Python syntax check iyo `git diff --check` way gudbeen.
 
 ## Xuduudaha la ilaaliyey
 

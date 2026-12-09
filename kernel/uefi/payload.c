@@ -1900,7 +1900,7 @@ static void desktop_handle_mouse(const fadal_event *event) {
             return;
         }
     }
-    if (terminal_open != 0 && terminal_minimized == 0 &&
+    if (start_open == 0 && terminal_open != 0 && terminal_minimized == 0 &&
         mouse_x >= terminal_x && mouse_x < right &&
         mouse_y >= terminal_y && mouse_y < terminal_y + terminal_height) {
         input_focus = FOCUS_TERMINAL;

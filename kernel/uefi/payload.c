@@ -73,10 +73,14 @@ const u8 fadal64_layout[40] = {
 #define FOCUS_FILES 4
 #define FOCUS_SYSTEM 5
 #define FOCUS_BROWSER 6
+#define FOCUS_MODULES 7
+#define FOCUS_SETTINGS 8
 #define APP_NONE 0
 #define APP_FILES 1
 #define APP_SYSTEM 2
 #define APP_BROWSER 3
+#define APP_MODULES 4
+#define APP_SETTINGS 5
 #define KBD_STATUS_OUTPUT_FULL 0x01
 #define KBD_STATUS_AUX_DATA 0x20
 #define EVENT_KEYBOARD 1
@@ -700,6 +704,23 @@ static void desktop_app_bounds(u32 *left, u32 *top, u32 *width, u32 *height) {
     *top = (framebuffer->height - *height) / 2;
 }
 
+static u8 desktop_app_focus(void) {
+    if (desktop_app == APP_FILES) return FOCUS_FILES;
+    if (desktop_app == APP_SYSTEM) return FOCUS_SYSTEM;
+    if (desktop_app == APP_BROWSER) return FOCUS_BROWSER;
+    if (desktop_app == APP_MODULES) return FOCUS_MODULES;
+    if (desktop_app == APP_SETTINGS) return FOCUS_SETTINGS;
+    return FOCUS_DESKTOP;
+}
+
+static const char *desktop_app_title(void) {
+    if (desktop_app == APP_FILES) return "FILES";
+    if (desktop_app == APP_SYSTEM) return "SYSTEM";
+    if (desktop_app == APP_MODULES) return "MODULES";
+    if (desktop_app == APP_SETTINGS) return "SETTINGS";
+    return "FADAL BROWSER";
+}
+
 static char browser_lower(char value) {
     return value >= 'A' && value <= 'Z' ? (char)(value - 'A' + 'a') : value;
 }
@@ -1008,11 +1029,10 @@ static void desktop_app_render(void) {
     fb_fill(left + 8, top + 8, right + 8, top + height + 8, 0x00091420);
     fb_fill(left, top, right, top + height, 0x000d1528);
     fb_fill(left, top, right, top + 38,
-            desktop_app == APP_FILES || desktop_app == APP_BROWSER ?
-            0x002d5f9b : 0x00243f6d);
+            desktop_app == APP_SYSTEM || desktop_app == APP_MODULES || desktop_app == APP_SETTINGS ?
+            0x00243f6d : 0x002d5f9b);
     fb_fill(left, top + 36, right, top + 38, 0x004b83b3);
-    fb_text(left + 16, top + 12, desktop_app == APP_FILES ? "FILES" :
-            desktop_app == APP_SYSTEM ? "SYSTEM" : "FADAL BROWSER", 0x00ffffff, 2);
+    fb_text(left + 16, top + 12, desktop_app_title(), 0x00ffffff, 2);
     fb_fill(right - 94, top + 7, right - 64, top + 31, 0x00334b6a);
     fb_fill(right - 87, top + 20, right - 71, top + 22, 0x00ffffff);
     fb_fill(right - 64, top + 7, right - 34, top + 31, 0x00334b6a);
@@ -1159,6 +1179,38 @@ static void desktop_app_render(void) {
         fb_text(left + 270, top + 504, request_count, 0x00d8eaff, 1);
         fb_text(left + 300, top + 504, "/", 0x007ed6a7, 1);
         fb_text(left + 318, top + 504, success_count, 0x00d8eaff, 1);
+        fb_text(left + 28, top + height - 32, "ESC TO CLOSE - TAB RETURNS TO TERMINAL", 0x0097aac8, 1);
+    } else if (desktop_app == APP_MODULES) {
+        fb_text(left + 28, top + 72, "NATIVE FADAL MODULES", 0x007ed6a7, 2);
+        fb_text(left + 28, top + 116, "UEFI GOP DESKTOP", 0x00d8eaff, 1);
+        fb_text(left + 300, top + 116, "ACTIVE", 0x007ed6a7, 1);
+        fb_text(left + 28, top + 150, "UEFI HTTP / DOWNLOADS", 0x00d8eaff, 1);
+        fb_text(left + 300, top + 150, "NATIVE", 0x007ed6a7, 1);
+        fb_text(left + 28, top + 184, "FNET NETWORK FOUNDATION", 0x00d8eaff, 1);
+        fb_text(left + 300, top + 184, "NATIVE", 0x007ed6a7, 1);
+        fb_text(left + 28, top + 218, "RTL8139 DRIVER FOUNDATION", 0x00d8eaff, 1);
+        fb_text(left + 300, top + 218, "BIOS PATH", 0x007ed6a7, 1);
+        fb_text(left + 28, top + 252, "FNET-UTILS / FNET-SCAN", 0x00d8eaff, 1);
+        fb_text(left + 300, top + 252, "NATIVE PACKAGES", 0x007ed6a7, 1);
+        fb_text(left + 28, top + 304, "DRIVERS, NET, DOWNLOAD, REBOOT", 0x00d8eaff, 1);
+        fb_text(left + 28, top + 338, "AVAILABLE FROM THE UEFI TERMINAL", 0x0097aac8, 1);
+        fb_text(left + 28, top + height - 32, "ESC TO CLOSE - TAB RETURNS TO TERMINAL", 0x0097aac8, 1);
+    } else if (desktop_app == APP_SETTINGS) {
+        fb_text(left + 28, top + 72, "FADAL OS SETTINGS", 0x007ed6a7, 2);
+        fb_text(left + 28, top + 116, "DESKTOP MODE", 0x007ed6a7, 1);
+        fb_text(left + 220, top + 116, "UEFI GOP / DRAGON DESKTOP", 0x00d8eaff, 1);
+        fb_text(left + 28, top + 150, "INPUT", 0x007ed6a7, 1);
+        fb_text(left + 220, top + 150, "PS/2 KEYBOARD + MOUSE", 0x00d8eaff, 1);
+        fb_text(left + 28, top + 184, "BOOT", 0x007ed6a7, 1);
+        fb_text(left + 220, top + 184, "FADAL64 UEFI PAYLOAD", 0x00d8eaff, 1);
+        fb_text(left + 28, top + 218, "NETWORK", 0x007ed6a7, 1);
+        fb_text(left + 220, top + 218, "UEFI HTTP + SNP STATUS", 0x00d8eaff, 1);
+        fb_text(left + 28, top + 252, "STORAGE", 0x007ed6a7, 1);
+        fb_text(left + 220, top + 252, "PERSISTENT HOME WHEN AVAILABLE", 0x00d8eaff, 1);
+        fb_text(left + 28, top + 286, "SECURITY", 0x007ed6a7, 1);
+        fb_text(left + 220, top + 286, "BIOS AND UEFI RUNTIMES SEPARATE", 0x00d8eaff, 1);
+        fb_text(left + 28, top + 338, "CHANGEABLE OPTIONS ARE EXPOSED ONLY", 0x0097aac8, 1);
+        fb_text(left + 28, top + 362, "WHEN NATIVE SUPPORT EXISTS.", 0x0097aac8, 1);
         fb_text(left + 28, top + height - 32, "ESC TO CLOSE - TAB RETURNS TO TERMINAL", 0x0097aac8, 1);
     } else {
         u32 source = 0;
@@ -1316,8 +1368,7 @@ static void desktop_render(void) {
     if (desktop_app != APP_NONE) {
         fb_fill(290, height - 43, 430, height - 10,
                 desktop_app_minimized == 0 ? 0x002d5f9b : 0x00243f6d);
-        fb_text(304, height - 33, desktop_app == APP_FILES ? "FILES" :
-                desktop_app == APP_SYSTEM ? "SYSTEM" : "BROWSER", 0x00ffffff, 1);
+        fb_text(304, height - 33, desktop_app_title(), 0x00ffffff, 1);
     }
     fb_text(18, 11, "FADAL OS", 0x00ffffff, 2);
     fb_text(width - 230, 12, desktop_status, 0x007ed6a7, 1);
@@ -1332,6 +1383,10 @@ static void desktop_render(void) {
                                desktop_app == APP_SYSTEM);
     desktop_draw_launcher_card(54, 396, "BROWSER", "HTTP TEXT VIEW", 0x009a8de3,
                                desktop_app == APP_BROWSER);
+    desktop_draw_launcher_card(54, 444, "MODULES", "NATIVE CAPABILITIES", 0x00c47de8,
+                               desktop_app == APP_MODULES);
+    desktop_draw_launcher_card(54, 492, "SETTINGS", "FADAL OS OPTIONS", 0x00e6b85c,
+                               desktop_app == APP_SETTINGS);
     fb_text(150, height - 33, "TERMINAL", 0x00ffffff, 1);
     fb_text(38, height - 33, "START", 0x00ffffff, 2);
     fb_text(width - 155, height - 31, "FADAL64", 0x0097aac8, 1);
@@ -1459,10 +1514,15 @@ static void desktop_redraw(void) {
         fb_fill(38, framebuffer->height - 198, 278, framebuffer->height - 154, 0x00243f6d);
         fb_fill(38, framebuffer->height - 144, 278, framebuffer->height - 100, 0x00243f6d);
         fb_fill(38, framebuffer->height - 90, 278, framebuffer->height - 54, 0x00243f6d);
+        fb_fill(300, framebuffer->height - 216, 540, framebuffer->height - 54, 0x001a3155);
+        fb_fill(312, framebuffer->height - 198, 528, framebuffer->height - 154, 0x00243f6d);
+        fb_fill(312, framebuffer->height - 144, 528, framebuffer->height - 100, 0x00243f6d);
         fb_text(54, framebuffer->height - 238, "TERMINAL", 0x00ffffff, 2);
         fb_text(54, framebuffer->height - 184, "FILES", 0x00ffffff, 2);
         fb_text(54, framebuffer->height - 130, "SYSTEM", 0x00ffffff, 2);
         fb_text(54, framebuffer->height - 76, "BROWSER", 0x00ffffff, 2);
+        fb_text(328, framebuffer->height - 184, "MODULES", 0x00ffffff, 2);
+        fb_text(328, framebuffer->height - 130, "SETTINGS", 0x00ffffff, 2);
     }
     desktop_redrawing = 0;
     cursor_draw();
@@ -1676,8 +1736,7 @@ static void desktop_handle_mouse(const fadal_event *event) {
         desktop_app_bounds(&app_left, &app_top, &app_width, &app_height);
         if (mouse_y >= framebuffer->height - 52 && mouse_x >= 290 && mouse_x < 430) {
             desktop_app_minimized = 0;
-            input_focus = desktop_app == APP_FILES ? FOCUS_FILES :
-                          desktop_app == APP_SYSTEM ? FOCUS_SYSTEM : FOCUS_BROWSER;
+            input_focus = desktop_app_focus();
             desktop_status = "APP RESTORED";
         } else if (desktop_app_minimized != 0) {
             return;
@@ -1697,12 +1756,10 @@ static void desktop_handle_mouse(const fadal_event *event) {
         } else if (mouse_x >= app_left + app_width - 64 && mouse_x < app_left + app_width - 34 &&
                    mouse_y >= app_top + 7 && mouse_y < app_top + 31) {
             desktop_app_maximized = (u8)!desktop_app_maximized;
-            input_focus = desktop_app == APP_FILES ? FOCUS_FILES :
-                          desktop_app == APP_SYSTEM ? FOCUS_SYSTEM : FOCUS_BROWSER;
+            input_focus = desktop_app_focus();
             desktop_status = desktop_app_maximized != 0 ? "APP MAXIMIZED" : "APP RESTORED";
         } else if (mouse_y >= app_top && mouse_y < app_top + 38) {
-            input_focus = desktop_app == APP_FILES ? FOCUS_FILES :
-                          desktop_app == APP_SYSTEM ? FOCUS_SYSTEM : FOCUS_BROWSER;
+            input_focus = desktop_app_focus();
             desktop_status = "APP FOCUSED";
         } else if (mouse_y >= framebuffer->height - 52 && mouse_x >= 142 && mouse_x < 282) {
             desktop_app = APP_NONE;
@@ -1909,6 +1966,20 @@ static void desktop_handle_mouse(const fadal_event *event) {
         browser_set_status("CLICK ADDRESS TO TYPE OR PRESS ENTER");
         (void)browser_downloads_ready();
         desktop_status = "BROWSER OPEN";
+    } else if (mouse_x >= 54 && mouse_x < 238 && mouse_y >= 444 && mouse_y < 486) {
+        start_open = 0;
+        desktop_app = APP_MODULES;
+        desktop_app_minimized = 0;
+        desktop_app_maximized = 0;
+        input_focus = FOCUS_MODULES;
+        desktop_status = "MODULES OPEN";
+    } else if (mouse_x >= 54 && mouse_x < 238 && mouse_y >= 492 && mouse_y < 534) {
+        start_open = 0;
+        desktop_app = APP_SETTINGS;
+        desktop_app_minimized = 0;
+        desktop_app_maximized = 0;
+        input_focus = FOCUS_SETTINGS;
+        desktop_status = "SETTINGS OPEN";
     } else if (start_open != 0 && mouse_x >= 38 && mouse_x < 278 &&
                mouse_y >= framebuffer->height - 252 && mouse_y < framebuffer->height - 208) {
         terminal_open = 1;
@@ -1956,6 +2027,22 @@ static void desktop_handle_mouse(const fadal_event *event) {
         browser_set_status("CLICK ADDRESS TO TYPE OR PRESS ENTER");
         (void)browser_downloads_ready();
         desktop_status = "BROWSER OPEN";
+    } else if (start_open != 0 && mouse_x >= 312 && mouse_x < 528 &&
+               mouse_y >= framebuffer->height - 198 && mouse_y < framebuffer->height - 154) {
+        start_open = 0;
+        desktop_app = APP_MODULES;
+        desktop_app_minimized = 0;
+        desktop_app_maximized = 0;
+        input_focus = FOCUS_MODULES;
+        desktop_status = "MODULES OPEN";
+    } else if (start_open != 0 && mouse_x >= 312 && mouse_x < 528 &&
+               mouse_y >= framebuffer->height - 144 && mouse_y < framebuffer->height - 100) {
+        start_open = 0;
+        desktop_app = APP_SETTINGS;
+        desktop_app_minimized = 0;
+        desktop_app_maximized = 0;
+        input_focus = FOCUS_SETTINGS;
+        desktop_status = "SETTINGS OPEN";
     } else if (start_open != 0) {
         input_focus = FOCUS_START_MENU;
     } else {

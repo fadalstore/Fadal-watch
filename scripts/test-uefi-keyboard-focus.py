@@ -728,6 +728,24 @@ def run_window_control_checks(process: subprocess.Popen[str], temp: Path,
     print("PASS: Files scrolls beyond 15 entries; End/Up reach the tail and Home restores the first page.")
     print("PASS: Browser Downloads opens in Files and Backspace returns to /home/root.")
 
+    click_mouse(process, mouse, 1211, 115)
+    click_mouse(process, mouse, 70, 773)
+    click_mouse(process, mouse, 420, 624)
+    capture_frame(process, state)
+    assert_pixel(state, 270, 125, (36, 63, 109), "Start-menu Modules app titlebar")
+    if bytes((216, 234, 255)) not in ppm_region(state, 286, 180, 900, 360):
+        raise RuntimeError("Start > Modules did not render the native module registry view")
+    print("PASS: Start > Modules opens the native capability and package view.")
+
+    click_mouse(process, mouse, 1211, 115)
+    click_mouse(process, mouse, 70, 773)
+    click_mouse(process, mouse, 420, 678)
+    capture_frame(process, state)
+    assert_pixel(state, 270, 125, (36, 63, 109), "Start-menu Settings app titlebar")
+    if bytes((216, 234, 255)) not in ppm_region(state, 286, 180, 900, 390):
+        raise RuntimeError("Start > Settings did not render the Fadal OS settings view")
+    print("PASS: Start > Settings opens the native Fadal OS settings view.")
+
 
 def run_launcher_card_checks(process: subprocess.Popen[str], screenshot: Path) -> None:
     mouse = [640, 400]
@@ -736,6 +754,8 @@ def run_launcher_card_checks(process: subprocess.Popen[str], screenshot: Path) -
         (140, 318, "Files", lambda: bytes((216, 234, 255)) in ppm_region(screenshot, 284, 185, 900, 215)),
         (140, 366, "System", lambda: bytes((216, 234, 255)) in ppm_region(screenshot, 288, 190, 990, 430)),
         (140, 414, "Browser", lambda: True),
+        (140, 462, "Modules", lambda: bytes((216, 234, 255)) in ppm_region(screenshot, 286, 180, 900, 360)),
+        (140, 510, "Settings", lambda: bytes((216, 234, 255)) in ppm_region(screenshot, 286, 180, 900, 390)),
     )
     for x, y, name, body_check in cards:
         click_mouse(process, mouse, x, y)

@@ -1263,10 +1263,14 @@ static void desktop_draw_dragon(u32 cx, u32 cy) {
 
 static void desktop_draw_launcher_card(u32 x, u32 y, const char *label,
                                        const char *detail, u32 accent, int active) {
-    fb_fill(x, y, x + 184, y + 42, active ? 0x002d5f9b : 0x001d3558);
-    fb_fill(x, y, x + 4, y + 42, accent);
-    fb_text(x + 14, y + 8, label, 0x00ffffff, 1);
-    fb_text(x + 14, y + 23, detail, 0x0097aac8, 1);
+    char shortcut[2] = {label[0], '\0'};
+    fb_fill(x, y, x + 184, y + 42, active ? 0x00386691 : 0x00152b49);
+    fb_fill(x, y, x + 184, y + 1, active ? 0x007db7dc : 0x00304e76);
+    fb_fill(x + 6, y + 6, x + 36, y + 36, accent);
+    fb_fill(x + 10, y + 10, x + 32, y + 32, 0x00203b61);
+    fb_text(x + 17, y + 14, shortcut, 0x00ffffff, 1);
+    fb_text(x + 48, y + 8, label, 0x00ffffff, 1);
+    fb_text(x + 48, y + 23, detail, 0x0097aac8, 1);
 }
 
 static void desktop_render(void) {
@@ -1305,6 +1309,8 @@ static void desktop_render(void) {
         terminal_draw_window_controls();
     }
     fb_fill(26, height - 43, 126, height - 10, 0x002d5f9b);
+    fb_fill(35, height - 38, 50, height - 15, 0x00a7d8ee);
+    fb_fill(40, height - 34, 45, height - 19, 0x00203b61);
     fb_fill(142, height - 43, 282, height - 10,
             terminal_open != 0 && terminal_minimized == 0 ? 0x002d5f9b : 0x00243f6d);
     if (desktop_app != APP_NONE) {

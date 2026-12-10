@@ -361,3 +361,13 @@ A milestone is complete only when the source is readable, the relevant build pas
 P2.13's production guard is complete: the UEFI loader audits DNS4 Service Binding, child creation, OpenProtocol, and Configure, then skips `EFI_DNS4.HostNameToIp` because tested OVMF behavior can block inside that call before an asynchronous token returns. The loader prints `HostNameToIp lookup skipped for boot liveness` and continues to HTTP/payload handoff. `make -C kernel/uefi test-network-audit` verifies the guard when Configure succeeds, while unsupported firmware remains a valid capability audit. DNS hostname resolution, general Internet access, and HTTPS/TLS remain unverified. A future native resolver or asynchronous firmware adapter requires an explicit timeout, packet-level evidence, and failure-safe boot contract.
 
 P2.15 is the current separately versioned UTM package. Its release gate passed BIOS `make -C kernel check`, UEFI build/image creation, `make -C kernel/uefi test-network-audit`, and `make -C kernel/uefi test-window-controls`; ZIP integrity, internal image hashes, and the adjacent archive checksum passed. The P2.14 archive remains frozen.
+
+## Current release checkpoint — P2.43
+
+P2.43 adds Somali UEFI-terminal commands: `caawi`, `nadiifi`, `xogta`, `furan`, `xir`, `dibubilow`, `shaqo`, and `isku-xir`. It also tests the `fadal` command forms and their short aliases. The desktop drawing code was not changed. See `docs/HORUMAR_P2_43.md` and `docs/PHASE2.43_UTM_PACKAGE_README.md`.
+
+The final release gate runs `scripts/validate-repo.sh --uefi`, then QEMU/OVMF targets `make -C kernel/uefi test-keyboard-focus` and `make -C kernel/uefi test-somali-commands`. The Somali test boots the UEFI disk, checks the commands and apps, and verifies that `frb`, `fadal reboot`, and `dibubilow` each restart the guest. The inspected framebuffer is `kernel/uefi/out/somali-commands.ppm`. This is QEMU/OVMF evidence, not a claim of booting the archive in the UTM app.
+
+`isku-xir` reports UEFI service capabilities and counters; it does not make a network request. The earlier P2.42 test confirmed DHCP and two plaintext HTTP GETs to a local numeric-IP fixture. DNS/hostname resolution and general Internet access are not verified. HTTPS/TLS is not implemented or tested.
+
+The separate package `FadalOS-Phase2.43-UTM-iOS.zip` has SHA-256 `eae67ba57608c269b323ab86069826be6883d2a3f4b952b9ae297f90dc24bc9f`; its sidecar and internal disk-image hashes passed. P2.42 remains unchanged at SHA-256 `3d0eb1f5e9ee1f78341166c9579fc35e96c288bc97e20e8e53baca0d62c75f5d`.

@@ -446,6 +446,109 @@ def run_terminal_completion_check(process: subprocess.Popen[str], serial_log: Pa
     print(f"Command-completion capture: {screenshot.resolve()}")
 
 
+def run_somali_command_checks(process: subprocess.Popen[str], serial_log: Path,
+                              debug_log: Path, screenshot: Path,
+                              timeout: float) -> None:
+    prompt_count = serial_log.read_text(errors="replace").count("fadal:/")
+
+    def run(command: str, expected: str) -> str:
+        nonlocal prompt_count
+        offset = serial_log.stat().st_size if serial_log.exists() else 0
+        print(f"QEMU Somali command check: {command}", flush=True)
+        try:
+            send_text(process, command, serial_log, delay=0.45)
+        except RuntimeError as error:
+            raise RuntimeError(f"could not enter Somali command {command!r}: {error}") from error
+        prompt_count += 1
+        serial = wait_for_shell_prompt(serial_log, prompt_count, timeout)
+        recent = serial_log.read_bytes()[offset:].decode("utf-8", errors="replace")
+        if expected not in recent:
+            raise RuntimeError(f"{command!r} did not produce {expected!r}; recent output: {recent[-500:]!r}")
+        return recent
+
+    help_text = run("caawi", "Amarrada FadalOS ee Af-Soomaaliga:")
+    for command in ("nadiifi", "xogta", "furan", "xir", "dibubilow", "shaqo", "isku-xir"):
+        if command not in help_text:
+            raise RuntimeError(f"Somali help omitted command {command!r}")
+    run("nadiifi", "fadal:/home/root#")
+    run("xogta", "marxaladda 2.43")
+    run("fadal version", "FADAL OS Phase 2.43")
+    run("fv", "FADAL OS Phase 2.43")
+    run("fadal modules", "modules: UEFI GOP desktop")
+    run("fm", "modules: UEFI GOP desktop")
+    run("shaqo", "Qaybaha FadalOS:")
+    run("fadal home", "directory changed")
+    run("fh", "directory changed")
+    run("fadal focus", "terminal restored and focused")
+    run("ff", "terminal restored and focused")
+    run("fadal restore", "terminal restored and focused")
+    run("fr", "terminal restored and focused")
+    run("fadal net", "network: SNP interfaces=")
+    run("fn", "network: SNP interfaces=")
+    run("isku-xir", "Xaaladda isku-xirka:")
+
+    run("furan", "Menu-ga Bilowga waa la furay.")
+    capture_frame(process, screenshot)
+    assert_pixel(screenshot, 30, 550, (26, 49, 85), "Somali Start-menu command")
+    send_monitor_command(process, "sendkey tab", delay=0.35)
+    wait_for_titlebar_color(process, screenshot, bytes((45, 95, 155)))
+
+    run("furan modules", "Barnaamijka la codsaday waa la furay.")
+    capture_frame(process, screenshot)
+    assert_pixel(screenshot, 270, 125, (36, 63, 109), "Somali Modules app open")
+    send_monitor_command(process, "sendkey tab", delay=0.35)
+    wait_for_titlebar_color(process, screenshot, bytes((45, 95, 155)))
+
+    run("xir", "Daaqadda firfircoon waa la xiray.")
+    capture_frame(process, screenshot)
+    if ppm_pixel(screenshot, 300, 200) == (10, 16, 30):
+        raise RuntimeError("xir did not close the active terminal window")
+    send_monitor_command(process, "sendkey tab", delay=0.35)
+    wait_for_titlebar_color(process, screenshot, bytes((45, 95, 155)))
+
+    run("fadal open files", "app opened.")
+    capture_frame(process, screenshot)
+    assert_pixel(screenshot, 270, 125, (45, 95, 155), "Fadal open Files app")
+    send_monitor_command(process, "sendkey tab", delay=0.35)
+    wait_for_titlebar_color(process, screenshot, bytes((45, 95, 155)))
+
+    run("fadal close", "active window closed.")
+    capture_frame(process, screenshot)
+    if ppm_pixel(screenshot, 300, 200) == (10, 16, 30):
+        raise RuntimeError("fadal close did not close the active terminal window")
+    send_monitor_command(process, "sendkey tab", delay=0.35)
+    wait_for_titlebar_color(process, screenshot, bytes((45, 95, 155)))
+
+    run("fc", "active window closed.")
+    capture_frame(process, screenshot)
+    if ppm_pixel(screenshot, 300, 200) == (10, 16, 30):
+        raise RuntimeError("fc did not close the active terminal window")
+    send_monitor_command(process, "sendkey tab", delay=0.35)
+    wait_for_titlebar_color(process, screenshot, bytes((45, 95, 155)))
+
+    marker = b"FADALOS_CONSOLE_ENTRY"
+
+    def wait_for_boot_count(count: int, label: str) -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if debug_log.exists() and debug_log.read_bytes().count(marker) >= count:
+                return
+            if process.poll() is not None:
+                raise RuntimeError(f"QEMU exited during {label} ({process.returncode})")
+            time.sleep(0.2)
+        raise RuntimeError(f"guest did not reboot after {label}")
+
+    run("frb", "restarting FadalOS...")
+    wait_for_boot_count(2, "frb")
+    run("fadal reboot", "restarting FadalOS...")
+    wait_for_boot_count(3, "fadal reboot")
+    run("dibubilow", "FadalOS dib ayaa loo bilaabayaa...")
+    wait_for_boot_count(4, "dibubilow")
+    print("PASS: frb, fadal reboot, and dibubilow each rebooted the UEFI guest.")
+    print("PASS: Somali commands, aliases, app launch/close, and UEFI network summary work.")
+    print(f"Somali-command framebuffer: {screenshot.resolve()}")
+
+
 def run_terminal_history_checks(process: subprocess.Popen[str], serial_log: Path,
                                 screenshot: Path, timeout: float) -> None:
     def count(text: str) -> int:
@@ -943,6 +1046,8 @@ def wait_for_titlebar_color(process: subprocess.Popen[str], screenshot: Path,
                             expected: bytes, timeout: float = 3.0) -> None:
     deadline = time.monotonic() + timeout
     actual = b""
+    next_tab_retry = time.monotonic() + 0.8
+    retries = 0
     while time.monotonic() < deadline:
         send_monitor_command(process, f"screendump {screenshot}", delay=0.12)
         pixels = ppm_pixels(screenshot)
@@ -951,6 +1056,10 @@ def wait_for_titlebar_color(process: subprocess.Popen[str], screenshot: Path,
         actual = pixels[offset:offset + 3]
         if actual == expected:
             return
+        if retries < 2 and time.monotonic() >= next_tab_retry:
+            send_monitor_command(process, "sendkey tab", delay=0.35)
+            retries += 1
+            next_tab_retry = time.monotonic() + 0.8
     raise RuntimeError(f"terminal title-bar color {tuple(actual)} did not reach {tuple(expected)}")
 
 
@@ -974,6 +1083,8 @@ def main() -> int:
                         help="test bounded Up/Down command history and editor draft restoration")
     parser.add_argument("--terminal-completion", action="store_true",
                         help="test unique command completion with Ctrl+Space")
+    parser.add_argument("--somali-commands", action="store_true",
+                        help="test FadalOS English aliases and Somali terminal commands")
     parser.add_argument("--window-controls", action="store_true",
                         help="also test terminal minimize/maximize/restore/close with the PS/2 mouse")
     parser.add_argument("--launcher-cards", action="store_true",
@@ -998,6 +1109,8 @@ def main() -> int:
                         default=root / "kernel/uefi/out/terminal-history.ppm")
     parser.add_argument("--completion-screenshot", type=Path,
                         default=root / "kernel/uefi/out/terminal-completion.ppm")
+    parser.add_argument("--somali-screenshot", type=Path,
+                        default=root / "kernel/uefi/out/somali-commands.ppm")
     parser.add_argument("--timeout", type=float, default=20.0)
     args = parser.parse_args()
 
@@ -1025,6 +1138,9 @@ def main() -> int:
     if args.terminal_completion:
         args.completion_screenshot.parent.mkdir(parents=True, exist_ok=True)
         args.completion_screenshot.unlink(missing_ok=True)
+    if args.somali_commands:
+        args.somali_screenshot.parent.mkdir(parents=True, exist_ok=True)
+        args.somali_screenshot.unlink(missing_ok=True)
     if args.launcher_cards:
         args.launcher_screenshot.parent.mkdir(parents=True, exist_ok=True)
         args.launcher_screenshot.unlink(missing_ok=True)
@@ -1052,7 +1168,7 @@ def main() -> int:
             "-global", "isa-debugcon.iobase=0x402",
             "-no-shutdown",
         ]
-        if not args.persistent_home:
+        if not (args.persistent_home or args.somali_commands):
             command.append("-no-reboot")
         process = subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -1147,6 +1263,9 @@ def main() -> int:
             if args.terminal_completion:
                 run_terminal_completion_check(process, serial_log,
                                               args.completion_screenshot, args.timeout)
+            if args.somali_commands:
+                run_somali_command_checks(process, serial_log, debug_log,
+                                          args.somali_screenshot, args.timeout)
             if args.window_controls:
                 args.window_screenshot.parent.mkdir(parents=True, exist_ok=True)
                 args.window_screenshot.unlink(missing_ok=True)

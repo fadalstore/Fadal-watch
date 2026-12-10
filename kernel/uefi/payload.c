@@ -2823,10 +2823,13 @@ static u8 serial_getc(void) {
 }
 
 static void terminal_complete_command(char *line, u32 *length, u32 *cursor) {
-    static const char commands[][9] = {
+    static const char commands[][10] = {
         "help", "clear", "pwd", "ls", "cd", "cat", "write", "mkdir", "rm",
         "whoami", "id", "uname", "fscan", "user", "drivers", "net", "download",
-        "restart", "reboot", "shutdown", "poweroff", "exit", "history"
+        "restart", "reboot", "shutdown", "poweroff", "exit", "history", "fadal",
+        "version", "modules", "home", "focus", "close", "restore", "open",
+        "caawi", "nadiifi", "xogta", "furan", "xir", "dibubilow", "shaqo",
+        "isku-xir", "fv", "fm", "fn", "fh", "ff", "fc", "fr", "frb"
     };
     u32 index;
     u32 prefix_length;
@@ -2888,10 +2891,216 @@ static void terminal_history_print(void) {
     }
 }
 
+static void terminal_print_help(int somali) {
+    if (somali != 0)
+        console_write("Amarrada FadalOS ee Af-Soomaaliga:\r\n");
+    console_write("commands: help clear pwd ls cd cat write mkdir rm whoami id uname fscan user drivers net (summary/help) download restart reboot shutdown poweroff exit history\r\n");
+    console_write("Fadal: fadal version modules net home focus close restore reboot\r\n");
+    console_write("Aliases: fv fm fn fh ff fc fr frb\r\n");
+    console_write("Somali: caawi nadiifi xogta furan [app] xir dibubilow shaqo isku-xir\r\n");
+    console_write("furan apps: terminal files system browser modules settings\r\n");
+}
+
+static void terminal_print_version(int somali) {
+    console_write(somali != 0 ?
+        "FadalOS: marxaladda 2.43; Fadal64 0.1.0; UEFI x86_64\r\n" :
+        "FADAL OS Phase 2.43 | Fadal64 0.1.0 UEFI x86_64\r\n");
+}
+
+static void terminal_print_modules(int somali) {
+    if (somali != 0) {
+        console_write("Qaybaha FadalOS:\r\n");
+        console_write("UEFI GOP desktop: firfircoon\r\n");
+        console_write("UEFI HTTP/downloads: borotokoolka UEFI waa la taageeraa\r\n");
+        console_write("FNET: saldhig network; internet guud lama xaqiijin\r\n");
+        console_write("RTL8139: aasaaska darawalka BIOS\r\n");
+        console_write("FNET-UTILS iyo FNET-SCAN: xirmooyin native ah\r\n");
+        return;
+    }
+    console_write("modules: UEFI GOP desktop (active)\r\n");
+    console_write("modules: UEFI HTTP/download protocols available\r\n");
+    console_write("modules: FNET network foundation; general Internet not verified\r\n");
+    console_write("modules: RTL8139 driver foundation (BIOS path)\r\n");
+    console_write("modules: FNET-UTILS and FNET-SCAN native packages\r\n");
+}
+
+static void desktop_open_command_app(const char *name, int somali) {
+    u32 index;
+    static const char root[] = "/home/root";
+    static const char initial_url[] = "http://example.com/";
+
+    if (name == NULL || name[0] == '\0') {
+        desktop_app = APP_NONE;
+        start_open = 1;
+        input_focus = FOCUS_START_MENU;
+        desktop_status = "START MENU OPEN";
+        desktop_redraw();
+        console_write(somali != 0 ? "Menu-ga Bilowga waa la furay.\r\n" :
+                                    "Start menu opened.\r\n");
+        return;
+    }
+    start_open = 0;
+    desktop_app_minimized = 0;
+    desktop_app_maximized = 0;
+    if (f_streq(name, "terminal")) {
+        desktop_app = APP_NONE;
+        terminal_open = 1;
+        terminal_minimized = 0;
+        input_focus = FOCUS_TERMINAL;
+        desktop_status = "TERMINAL OPEN";
+    } else if (f_streq(name, "files")) {
+        desktop_app = APP_FILES;
+        input_focus = FOCUS_FILES;
+        for (index = 0; index < sizeof(root); index++) files_browser_path[index] = root[index];
+        files_browser_refresh();
+        desktop_status = "FILES OPEN";
+    } else if (f_streq(name, "system")) {
+        desktop_app = APP_SYSTEM;
+        input_focus = FOCUS_SYSTEM;
+        desktop_status = "SYSTEM INFO";
+    } else if (f_streq(name, "browser")) {
+        desktop_app = APP_BROWSER;
+        input_focus = FOCUS_BROWSER;
+        for (index = 0; index < sizeof(initial_url); index++) browser_url[index] = initial_url[index];
+        browser_url_cursor = f_length(browser_url);
+        browser_url_editing = 0;
+        browser_page_loaded = 0;
+        browser_page_text[0] = '\0';
+        browser_set_status("CLICK ADDRESS TO TYPE OR PRESS ENTER");
+        (void)browser_downloads_ready();
+        desktop_status = "BROWSER OPEN";
+    } else if (f_streq(name, "modules")) {
+        desktop_app = APP_MODULES;
+        input_focus = FOCUS_MODULES;
+        desktop_status = "MODULES OPEN";
+    } else if (f_streq(name, "settings")) {
+        desktop_app = APP_SETTINGS;
+        input_focus = FOCUS_SETTINGS;
+        desktop_status = "SETTINGS OPEN";
+    } else {
+        console_write(somali != 0 ?
+            "Isticmaal: furan [terminal|files|system|browser|modules|settings]\r\n" :
+            "usage: open [terminal|files|system|browser|modules|settings]\r\n");
+        return;
+    }
+    desktop_redraw();
+    if (somali != 0) console_write("Barnaamijka la codsaday waa la furay.\r\n");
+    else console_write("app opened.\r\n");
+}
+
+static void desktop_restore_terminal_command(int somali) {
+    desktop_app = APP_NONE;
+    desktop_app_minimized = 0;
+    desktop_app_maximized = 0;
+    start_open = 0;
+    terminal_open = 1;
+    terminal_minimized = 0;
+    input_focus = FOCUS_TERMINAL;
+    desktop_status = "TERMINAL FOCUSED";
+    desktop_redraw();
+    console_write(somali != 0 ? "Terminal-ka waa la soo celiyey.\r\n" :
+                                "terminal restored and focused.\r\n");
+}
+
+static void desktop_close_command_window(int somali) {
+    int closed = 0;
+    if (desktop_app != APP_NONE) {
+        desktop_app = APP_NONE;
+        desktop_app_minimized = 0;
+        desktop_app_maximized = 0;
+        terminal_open = 1;
+        terminal_minimized = 0;
+        input_focus = FOCUS_TERMINAL;
+        desktop_status = "APP CLOSED";
+        closed = 1;
+    } else if (start_open != 0) {
+        start_open = 0;
+        input_focus = terminal_open != 0 && terminal_minimized == 0 ?
+                      FOCUS_TERMINAL : FOCUS_DESKTOP;
+        desktop_status = "START MENU CLOSED";
+        closed = 1;
+    } else if (terminal_open != 0) {
+        terminal_open = 0;
+        terminal_minimized = 0;
+        input_focus = FOCUS_DESKTOP;
+        desktop_status = "TERMINAL CLOSED";
+        closed = 1;
+    }
+    if (closed == 0) {
+        console_write(somali != 0 ? "Ma jiro daaqad furan oo la xiri karo.\r\n" :
+                                    "no open window to close.\r\n");
+        return;
+    }
+    if (somali != 0) console_write("Daaqadda firfircoon waa la xiray.\r\n");
+    else console_write("active window closed.\r\n");
+    desktop_redraw();
+}
+
 static void run_command(char *line) {
+    int somali = 0;
     if (line[0] == '\0') return;
+    if (f_streq(line, "caawi")) {
+        terminal_print_help(1);
+        return;
+    } else if (f_streq(line, "nadiifi")) {
+        line = "clear";
+        somali = 1;
+    } else if (f_streq(line, "xogta")) {
+        line = "version";
+        somali = 1;
+    } else if (f_streq(line, "furan")) {
+        desktop_open_command_app(NULL, 1);
+        return;
+    } else if (f_starts(line, "furan ")) {
+        desktop_open_command_app(line + 6, 1);
+        return;
+    } else if (f_streq(line, "xir")) {
+        desktop_close_command_window(1);
+        return;
+    } else if (f_streq(line, "dibubilow")) {
+        line = "reboot";
+        somali = 1;
+    } else if (f_streq(line, "shaqo")) {
+        line = "modules";
+        somali = 1;
+    } else if (f_streq(line, "isku-xir")) {
+        line = "net";
+        somali = 1;
+    }
+    if (f_streq(line, "fadal")) {
+        terminal_print_help(0);
+        return;
+    }
+    if (f_starts(line, "fadal ")) line += 6;
+    if (f_streq(line, "fv")) line = "version";
+    else if (f_streq(line, "fm")) line = "modules";
+    else if (f_streq(line, "fn")) line = "net";
+    else if (f_streq(line, "fh")) line = "home";
+    else if (f_streq(line, "ff")) line = "focus";
+    else if (f_streq(line, "fc")) line = "close";
+    else if (f_streq(line, "fr")) line = "restore";
+    else if (f_streq(line, "frb")) line = "reboot";
+    if (line[0] == '\0') {
+        terminal_print_help(somali);
+        return;
+    }
     if (f_streq(line, "help")) {
-        console_write("commands: help clear pwd ls cd cat write mkdir rm whoami id uname fscan user drivers net (summary/help) download restart reboot shutdown poweroff exit history\r\n");
+        terminal_print_help(0);
+    } else if (f_streq(line, "version")) {
+        terminal_print_version(somali);
+    } else if (f_streq(line, "modules")) {
+        terminal_print_modules(somali);
+    } else if (f_streq(line, "home")) {
+        shell_change_directory("/home/root");
+        if (somali != 0) console_write("Waxaad ku noqotay galka guriga /home/root.\r\n");
+    } else if (f_streq(line, "focus") || f_streq(line, "restore")) {
+        desktop_restore_terminal_command(somali);
+    } else if (f_streq(line, "close")) {
+        desktop_close_command_window(somali);
+    } else if (f_streq(line, "open")) {
+        desktop_open_command_app(NULL, somali);
+    } else if (f_starts(line, "open ")) {
+        desktop_open_command_app(line + 5, somali);
     } else if (f_streq(line, "history")) {
         terminal_history_print();
     } else if (f_streq(line, "clear")) {
@@ -2952,6 +3161,8 @@ static void run_command(char *line) {
                            request_count);
         desktop_format_u32(desktop_services != NULL ? desktop_services->http_success_count : 0,
                            success_count);
+        if (somali != 0)
+            console_write("Xaaladda isku-xirka: faahfaahinta SNP, DHCP, IPv4 iyo HTTP:\r\n");
         console_write(desktop_services != NULL && desktop_services->simple_network_available != 0 ?
             "network: UEFI SNP interface exposed\r\n" :
             "network: UEFI SNP interface not exposed\r\n");
@@ -3019,7 +3230,8 @@ static void run_command(char *line) {
     } else if (f_starts(line, "rm ")) {
         home_delete_command(line + 3);
     } else if (f_streq(line, "restart") || f_streq(line, "reboot")) {
-        console_write("restarting FadalOS...\r\n");
+        console_write(somali != 0 ? "FadalOS dib ayaa loo bilaabayaa...\r\n" :
+                                    "restarting FadalOS...\r\n");
         fadal_restart();
     } else if (f_streq(line, "shutdown") || f_streq(line, "poweroff")) {
         console_write("powering off FadalOS...\r\n");
@@ -3099,7 +3311,7 @@ void fadal64_entry(fadal_framebuffer *incoming_framebuffer, fadal_uefi_services 
                   desktop_services->home_available != 0 ?
                   "persistent home filesystem: online at /home/root\r\n" :
                   "persistent home filesystem: unavailable\r\n");
-    console_write("type 'help' for commands\r\n\r\n");
+    console_write("Geli 'caawi' ama 'help' si aad u aragto amarrada\r\n\r\n");
     console_write(browser_html_self_test() ?
                   "browser: HTML-to-text self-test passed\r\n" :
                   "browser: HTML-to-text self-test failed\r\n");

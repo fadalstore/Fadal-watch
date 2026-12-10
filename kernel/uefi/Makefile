@@ -215,6 +215,16 @@ test-terminal-completion: check payload
 		--screenshot "$(abspath $(FOCUS_TEST_SCREEN))" \
 		--completion-screenshot "$(abspath $(OUT)/terminal-completion.ppm)"
 
+test-somali-commands: check payload
+	@rm -f "$(FOCUS_TEST_IMAGE)"
+	UEFI_IMAGE="$(abspath $(FOCUS_TEST_IMAGE))" \
+		$(MAKE) image UEFI_KERNEL="$(abspath $(PAYLOAD_BIN))"
+	python3 "$(FOCUS_TEST_SCRIPT)" --image "$(abspath $(FOCUS_TEST_IMAGE))" \
+		--qemu "$(QEMU)" --ovmf-code "$(OVMF_CODE)" \
+		--ovmf-vars "$(OVMF_VARS)" --somali-commands \
+		--screenshot "$(abspath $(FOCUS_TEST_SCREEN))" \
+		--somali-screenshot "$(abspath $(OUT)/somali-commands.ppm)"
+
 test-window-controls: check payload
 	@rm -f "$(FOCUS_TEST_IMAGE)"
 	UEFI_IMAGE="$(abspath $(FOCUS_TEST_IMAGE))" \

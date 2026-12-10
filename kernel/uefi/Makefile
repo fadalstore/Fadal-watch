@@ -81,7 +81,8 @@ OBJCOPY_FLAGS := \
 
 .PHONY: all check check-toolchain payload image page-protection-efi \
 	test-page-protection test-keyboard-focus test-terminal-input test-terminal-selection \
-	test-window-controls test-launcher-cards test-window-resize test-persistent-home test-network-audit clean help
+	test-terminal-completion test-window-controls test-launcher-cards test-window-resize \
+	test-persistent-home test-network-audit clean help
 
 all: $(BOOT_EFI)
 
@@ -204,6 +205,16 @@ test-terminal-history: check payload
 		--screenshot "$(abspath $(FOCUS_TEST_SCREEN))" \
 		--history-screenshot "$(abspath $(OUT)/terminal-history.ppm)"
 
+test-terminal-completion: check payload
+	@rm -f "$(FOCUS_TEST_IMAGE)"
+	UEFI_IMAGE="$(abspath $(FOCUS_TEST_IMAGE))" \
+		$(MAKE) image UEFI_KERNEL="$(abspath $(PAYLOAD_BIN))"
+	python3 "$(FOCUS_TEST_SCRIPT)" --image "$(abspath $(FOCUS_TEST_IMAGE))" \
+		--qemu "$(QEMU)" --ovmf-code "$(OVMF_CODE)" \
+		--ovmf-vars "$(OVMF_VARS)" --terminal-completion \
+		--screenshot "$(abspath $(FOCUS_TEST_SCREEN))" \
+		--completion-screenshot "$(abspath $(OUT)/terminal-completion.ppm)"
+
 test-window-controls: check payload
 	@rm -f "$(FOCUS_TEST_IMAGE)"
 	UEFI_IMAGE="$(abspath $(FOCUS_TEST_IMAGE))" \
@@ -293,6 +304,7 @@ help:
 	@echo "make test-page-protection  run test under QEMU/OVMF + isa-debug-exit"
 	@echo "make test-keyboard-focus  test UEFI keyboard focus routing in QEMU/OVMF"
 	@echo "make test-terminal-input  test line editing and scrollback in QEMU/OVMF"
+	@echo "make test-terminal-completion  test Ctrl+Space unique command completion"
 	@echo "make test-terminal-selection test mouse text selection and guest copy/paste"
 	@echo "make test-window-controls test terminal window controls with QEMU/OVMF mouse"
 	@echo "make test-launcher-cards test direct desktop launcher-card clicks with QEMU/OVMF mouse"

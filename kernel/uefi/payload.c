@@ -97,6 +97,7 @@ const u8 fadal64_layout[40] = {
 #define KEY_DOWN 0x88
 #define KEY_COPY 0x89
 #define KEY_PASTE 0x8a
+#define KEY_COMPLETE 0x8b
 
 typedef struct {
     u8 type;
@@ -2638,6 +2639,7 @@ static u8 keyboard_ascii(u8 code) {
     if (code == 0x9d) { control = 0; return 0; }
     if (control != 0 && code == 0x2e) return KEY_COPY;
     if (control != 0 && code == 0x2f) return KEY_PASTE;
+    if (control != 0 && code == 0x39) return KEY_COMPLETE;
     if (code == 0x01) return 27;
     if (code == 0x0f) return '\t';
     if (code == 0x1c) return '\n';
@@ -2818,6 +2820,42 @@ static u8 serial_getc(void) {
         }
         __asm__ volatile ("pause");
     }
+}
+
+static void terminal_complete_command(char *line, u32 *length, u32 *cursor) {
+    static const char commands[][9] = {
+        "help", "clear", "pwd", "ls", "cd", "cat", "write", "mkdir", "rm",
+        "whoami", "id", "uname", "fscan", "user", "drivers", "net", "download",
+        "restart", "reboot", "shutdown", "poweroff", "exit", "history"
+    };
+    u32 index;
+    u32 prefix_length;
+    u32 match = (u32)-1;
+    u32 matches = 0;
+
+    if (*length == 0 || *cursor != *length || *length >= LINE_MAX - 1U) return;
+    for (index = 0; index < *length; index++)
+        if (line[index] == ' ') return;
+    prefix_length = *length;
+    for (index = 0; index < sizeof(commands) / sizeof(commands[0]); index++) {
+        u32 character;
+        for (character = 0; character < prefix_length; character++)
+            if (commands[index][character] == '\0' ||
+                commands[index][character] != line[character]) break;
+        if (character == prefix_length) {
+            match = index;
+            matches++;
+        }
+    }
+    if (matches != 1 || match == (u32)-1) return;
+    while (commands[match][*length] != '\0' && *length < LINE_MAX - 1U) {
+        line[*length] = commands[match][*length];
+        (*length)++;
+        (*cursor)++;
+        serial_putc(line[*length - 1U]);
+    }
+    line[*length] = '\0';
+    terminal_edit_redraw(line, *length, *cursor);
 }
 
 static void prompt(void) {
@@ -3133,6 +3171,10 @@ void fadal64_entry(fadal_framebuffer *incoming_framebuffer, fadal_uefi_services 
                     terminal_putc((char)value);
                 }
                 line[length] = '\0';
+                continue;
+            }
+            if (value == KEY_COMPLETE) {
+                terminal_complete_command(line, &length, &cursor);
                 continue;
             }
             if (value == KEY_COPY) {

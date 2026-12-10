@@ -418,6 +418,34 @@ def capture_frame(process: subprocess.Popen[str], path: Path) -> None:
         raise RuntimeError(f"QEMU did not produce framebuffer capture: {path}")
 
 
+def run_terminal_completion_check(process: subprocess.Popen[str], serial_log: Path,
+                                  screenshot: Path, timeout: float) -> None:
+    prompt_count = serial_log.read_text(errors="replace").count("fadal:/")
+    offset = serial_log.stat().st_size if serial_log.exists() else 0
+    send_text(process, "who", serial_log, submit=False, delay=0.16)
+    send_monitor_command(process, "sendkey ctrl-spc", delay=0.35)
+    send_monitor_command(process, "sendkey ret", delay=0.4)
+    serial = wait_for_shell_prompt(serial_log, prompt_count + 1, timeout)
+    recent = serial_log.read_bytes()[offset:].decode("utf-8", errors="replace")
+    if "whoami\r\nroot\r\n" not in recent:
+        raise RuntimeError("Ctrl+Space did not complete and execute the unique 'who' prefix; "
+                           f"recent serial output: {recent[-300:]!r}")
+    prompt_count += 1
+    offset = serial_log.stat().st_size
+    send_text(process, "p", serial_log, submit=False, delay=0.16)
+    send_monitor_command(process, "sendkey ctrl-spc", delay=0.35)
+    send_monitor_command(process, "sendkey ret", delay=0.4)
+    serial = wait_for_shell_prompt(serial_log, prompt_count + 1, timeout)
+    recent = serial_log.read_bytes()[offset:].decode("utf-8", errors="replace")
+    if "p\r\nfadal: command not found" not in recent:
+        raise RuntimeError("Ctrl+Space modified the ambiguous 'p' prefix; "
+                           f"recent serial output: {recent[-300:]!r}")
+    capture_frame(process, screenshot)
+    print("PASS: Ctrl+Space completed 'who' to 'whoami' and executed the command.")
+    print("PASS: Ctrl+Space left the ambiguous 'p' prefix unchanged.")
+    print(f"Command-completion capture: {screenshot.resolve()}")
+
+
 def run_terminal_history_checks(process: subprocess.Popen[str], serial_log: Path,
                                 screenshot: Path, timeout: float) -> None:
     def count(text: str) -> int:
@@ -944,6 +972,8 @@ def main() -> int:
                         help="test mouse selection and the in-guest copy/paste buffer")
     parser.add_argument("--terminal-history", action="store_true",
                         help="test bounded Up/Down command history and editor draft restoration")
+    parser.add_argument("--terminal-completion", action="store_true",
+                        help="test unique command completion with Ctrl+Space")
     parser.add_argument("--window-controls", action="store_true",
                         help="also test terminal minimize/maximize/restore/close with the PS/2 mouse")
     parser.add_argument("--launcher-cards", action="store_true",
@@ -966,6 +996,8 @@ def main() -> int:
                         default=root / "kernel/uefi/out/terminal-selection.ppm")
     parser.add_argument("--history-screenshot", type=Path,
                         default=root / "kernel/uefi/out/terminal-history.ppm")
+    parser.add_argument("--completion-screenshot", type=Path,
+                        default=root / "kernel/uefi/out/terminal-completion.ppm")
     parser.add_argument("--timeout", type=float, default=20.0)
     args = parser.parse_args()
 
@@ -990,6 +1022,9 @@ def main() -> int:
     if args.terminal_history:
         args.history_screenshot.parent.mkdir(parents=True, exist_ok=True)
         args.history_screenshot.unlink(missing_ok=True)
+    if args.terminal_completion:
+        args.completion_screenshot.parent.mkdir(parents=True, exist_ok=True)
+        args.completion_screenshot.unlink(missing_ok=True)
     if args.launcher_cards:
         args.launcher_screenshot.parent.mkdir(parents=True, exist_ok=True)
         args.launcher_screenshot.unlink(missing_ok=True)
@@ -1109,6 +1144,9 @@ def main() -> int:
                 args.history_screenshot.unlink(missing_ok=True)
                 run_terminal_history_checks(process, serial_log,
                                             args.history_screenshot, args.timeout)
+            if args.terminal_completion:
+                run_terminal_completion_check(process, serial_log,
+                                              args.completion_screenshot, args.timeout)
             if args.window_controls:
                 args.window_screenshot.parent.mkdir(parents=True, exist_ok=True)
                 args.window_screenshot.unlink(missing_ok=True)

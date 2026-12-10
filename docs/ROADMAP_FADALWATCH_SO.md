@@ -41,7 +41,7 @@ BIOS iyo UEFI UTM profiles-ku gooni ha ahaadaan. Isbeddel kasta oo sii-dayn ah w
 ## Xaaladda hadda
 
 - BIOS: kernel 32-bit freestanding ah, FSH ring-3 shell, FAT12/ATA, networking foundation iyo P2.9 write-protection negative control.
-- UEFI: Fadal64 desktop, Files/System iyo browser qoraal ah oo adeegga EFI_HTTP firmware-ka ku tiirsan. DHCP iyo laba sequential numeric-IP HTTP fixture GET waa la xaqiijiyey. DNS4 Service Binding waa la helay laakiin EFI_DNS4 protocol instance lama helin; hostname probe-gu wali ma gaarin fixture-ka, sidaas darteed DNS/hostname lama xaqiijin. Internet guud iyo HTTPS-na lama tijaabin.
+- UEFI: Fadal64 desktop, Files/System iyo browser qoraal ah oo adeegga EFI_HTTP firmware-ka ku tiirsan. Terminal-ku wuxuu ku buuxin karaa amar gaar ah oo prefix-kiisu hal match yahay isagoo adeegsanaya Ctrl+Space; Tab wuxuu sii beddelaa focus-ka. DHCP iyo laba sequential numeric-IP HTTP fixture GET waa la xaqiijiyey. DNS4 Service Binding waa la helay laakiin EFI_DNS4 protocol instance lama helin; hostname probe-gu wali ma gaarin fixture-ka, sidaas darteed DNS/hostname lama xaqiijin. Internet guud iyo HTTPS-na lama tijaabin.
 - UTM: profiles-ka BIOS iyo UEFI waa kala gaar; touch/pointer behavior waa shuruud tijaabo joogto ah.
 
 ## Tallaabada xigta ee la soo jeediyey

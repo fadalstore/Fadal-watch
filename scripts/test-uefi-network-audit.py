@@ -383,6 +383,10 @@ def main() -> int:
                             "UEFI HTTP GET diagnostic:", 1)[1].strip())
                     else:
                         print("Hostname HTTP failure detail: no EFI_HTTP failure diagnostic was reported.")
+                    dns_diagnostics = [line.strip() for line in final_serial.splitlines()
+                                       if "UEFI DNS4 HostNameToIp" in line]
+                    if dns_diagnostics:
+                        print("Hostname DNS4 diagnostics: " + " | ".join(dns_diagnostics[-3:]))
             else:
                 print("NOTE: the GET used a numeric address; DNS, Internet access, and HTTPS/TLS remain unverified.")
             print(f"System panel capture: {args.screenshot.resolve()}")

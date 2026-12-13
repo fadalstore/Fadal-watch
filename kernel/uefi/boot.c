@@ -560,7 +560,11 @@ static EFI_STATUS fadal_dns4_resolve(const CHAR16 *hostname, UINT8 address[4]) {
     EFI_IPv4_ADDRESS addresses[4];
     UINTN index;
     EFI_STATUS status;
-    if (g_fadal_dns4 == NULL || hostname == NULL || address == NULL) return EFI_NOT_FOUND;
+    if (g_fadal_dns4 == NULL || hostname == NULL || address == NULL) {
+        Print(L"UEFI DNS4 HostNameToIp unavailable: protocol=%p hostname=%p address=%p\r\n",
+              g_fadal_dns4, hostname, address);
+        return EFI_NOT_FOUND;
+    }
     config.DnsServerListCount = 0;
     config.DnsServerList = NULL;
     config.UseDefaultSetting = TRUE;
@@ -577,18 +581,23 @@ static EFI_STATUS fadal_dns4_resolve(const CHAR16 *hostname, UINT8 address[4]) {
     data.IpCount = 4;
     data.IpList = addresses;
     token.Status = EFI_NOT_READY;
+    token.RetryCount = 1;
+    token.RetryInterval = 2;
     token.RspData.H2AData = &data;
     status = uefi_call_wrapper(BS->CreateEvent, 6, EVT_NOTIFY_SIGNAL, TPL_CALLBACK,
                                NULL, NULL, &token.Event);
     if (EFI_ERROR(status)) return status;
     status = uefi_call_wrapper(g_fadal_dns4->HostNameToIp, 3,
                                g_fadal_dns4, (CHAR16 *)hostname, &token);
+    Print(L"UEFI DNS4 HostNameToIp submit status=%r\r\n", status);
     if (!EFI_ERROR(status)) {
         for (index = 0; index < 5000 && token.Status == EFI_NOT_READY; index++) {
             uefi_call_wrapper(g_fadal_dns4->Poll, 1, g_fadal_dns4);
             uefi_call_wrapper(BS->Stall, 1, 1000);
         }
         status = token.Status == EFI_NOT_READY ? EFI_TIMEOUT : token.Status;
+        Print(L"UEFI DNS4 HostNameToIp completion status=%r ip_count=%u\r\n",
+              status, data.IpCount);
     }
     if (!EFI_ERROR(status) && data.IpCount != 0) {
         address[0] = addresses[0].Addr[0];
@@ -756,6 +765,7 @@ static fadal_net_u32 fadal_http_download(const char *url, const char *name) {
     FADAL_HTTP_TOKEN response_token;
     FADAL_HTTP_CONFIG_DATA config_data;
     FADAL_HTTPV4_ACCESS_POINT access_point;
+    Print(L"UEFI HTTP GET: download entry\r\n");
     if (g_fadal_http == NULL || g_fadal_home == NULL || url == NULL || name == NULL) return 0;
     while (url[url_length] != '\0' && url_length + 1 < sizeof(wide_url) / sizeof(wide_url[0])) url_length++;
     while (name[name_length] != '\0' && name_length + 1 < sizeof(wide_name) / sizeof(wide_name[0])) name_length++;
@@ -774,6 +784,7 @@ static fadal_net_u32 fadal_http_download(const char *url, const char *name) {
                                                 sizeof(wide_host) / sizeof(wide_host[0])) == 0) return 0;
     if (!fadal_parse_ipv4(host, resolved_ip)) {
         hostname_url = TRUE;
+        Print(L"UEFI HTTP GET: resolving hostname %s\r\n", wide_host);
         status = g_fadal_dns4 == NULL ? EFI_NOT_FOUND :
                  fadal_dns4_resolve(wide_host, resolved_ip);
         if (EFI_ERROR(status)) {

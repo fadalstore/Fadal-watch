@@ -21,6 +21,7 @@ PAYLOAD_LD ?= payload.ld
 PAYLOAD_OBJ := $(OUT)/payload.o
 TLS_FOUNDATION_OBJ := $(OUT)/tls_foundation.o
 X509_DER_OBJ := $(OUT)/x509_der.o
+RSA2048_OBJ := $(OUT)/rsa2048.o
 PAYLOAD_ELF := $(OUT)/fadal64.elf
 PAYLOAD_BIN ?= $(OUT)/fadal-uefi.krn
 PATCH_HEADER ?= ../../tools/patch-fadal64-header.py
@@ -85,10 +86,11 @@ OBJCOPY_FLAGS := \
 .PHONY: all check check-toolchain payload image page-protection-efi \
 	test-page-protection test-keyboard-focus test-terminal-input test-terminal-selection \
 	test-terminal-completion test-window-controls test-launcher-cards test-window-resize \
-	 test-persistent-home test-network-audit test-tls-foundation test-x509-der clean help
+		 test-persistent-home test-network-audit test-tls-foundation test-x509-der test-rsa2048 clean help
 
 TLS_FOUNDATION_TEST := $(OUT)/tls_foundation_test
 X509_DER_TEST := $(OUT)/x509_der_test
+RSA2048_TEST := $(OUT)/rsa2048_test
 
 all: $(BOOT_EFI)
 
@@ -105,6 +107,12 @@ $(X509_DER_TEST): x509_der_test.c x509_der.c x509_der.h net.h | $(OUT)
 
 test-x509-der: $(X509_DER_TEST)
 	$(X509_DER_TEST)
+
+$(RSA2048_TEST): rsa2048_test.c rsa2048.c rsa2048.h tls_foundation.c tls_foundation.h net.h | $(OUT)
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -I. rsa2048_test.c rsa2048.c tls_foundation.c -o $@
+
+test-rsa2048: $(RSA2048_TEST)
+	$(RSA2048_TEST)
 
 $(OUT):
 	mkdir -p $@
@@ -157,9 +165,13 @@ $(X509_DER_OBJ): x509_der.c x509_der.h net.h | $(OUT)
 	$(CC) -O2 -ffreestanding -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
 		-fno-unwind-tables -mno-red-zone -m64 -Wall -Wextra -Werror -c -o $@ $<
 
-$(PAYLOAD_ELF): $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ) $(X509_DER_OBJ) $(PAYLOAD_LD) | $(OUT)
+$(RSA2048_OBJ): rsa2048.c rsa2048.h net.h | $(OUT)
+	$(CC) -O2 -ffreestanding -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
+		-fno-unwind-tables -mno-red-zone -m64 -Wall -Wextra -Werror -c -o $@ $<
+
+$(PAYLOAD_ELF): $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ) $(X509_DER_OBJ) $(RSA2048_OBJ) $(PAYLOAD_LD) | $(OUT)
 	$(LD) -nostdlib -z max-page-size=0x1000 -z common-page-size=0x1000 \
-		-T $(PAYLOAD_LD) -o $@ $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ) $(X509_DER_OBJ)
+		-T $(PAYLOAD_LD) -o $@ $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ) $(X509_DER_OBJ) $(RSA2048_OBJ)
 
 $(PAYLOAD_BIN): $(PAYLOAD_ELF) $(PATCH_HEADER)
 	$(OBJCOPY) -O binary $< $@
@@ -349,6 +361,7 @@ help:
 	@echo "make test-network-audit test UEFI SNP/HTTP capability reporting with QEMU/OVMF"
 	@echo "make test-tls-foundation test SHA-256/HKDF TLS foundation vectors"
 	@echo "make test-x509-der test bounded ASN.1 DER/X.509 shape validation"
+	@echo "make test-rsa2048 test RSA-2048 PKCS#1 v1.5 SHA-256 verification"
 	@echo "EFI_INC=... EFI_CRT=... EFI_LDSCRIPT=... EFI_LIBDIR=... override GNU-EFI paths"
 
 clean:

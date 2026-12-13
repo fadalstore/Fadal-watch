@@ -6,18 +6,19 @@ usage() {
 Usage: create-uefi-image.sh [options]
 
 Create a BIOS-partitioned FAT32 EFI System Partition image without loop mounts.
-The image contains EFI/BOOT/BOOTX64.EFI and FADAL.KRN.
+The image contains EFI/BOOT/BOOTX64.EFI, EFI/FADAL/CACERT.PEM, and FADAL.KRN.
 
 Options:
   --image PATH       Output image (default: kernel/out/fadal-uefi.img)
   --bootloader PATH UEFI loader (default: kernel/out/BOOTX64.EFI)
-  --kernel PATH      Kernel payload (default: kernel/out/fadal-uefi.krn)
+  --kernel PATH      UEFI kernel payload (default: kernel/out/fadal-uefi.krn)
+  --ca-bundle PATH   PEM trust-store artifact (default: certs/mozilla-cacert-2026-12-03.pem)
   --size-mib N       Image size in MiB (default: 64)
   --force            Replace an existing output image
   -h, --help         Show this help
 
 The same settings can be supplied through UEFI_IMAGE, UEFI_BOOTLOADER,
-UEFI_KERNEL, and UEFI_IMAGE_SIZE_MIB environment variables.
+UEFI_KERNEL, UEFI_CA_BUNDLE, and UEFI_IMAGE_SIZE_MIB environment variables.
 EOF
     exit 2
 }
@@ -26,6 +27,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE="${UEFI_IMAGE:-${ROOT_DIR}/kernel/out/fadal-uefi.img}"
 BOOTLOADER="${UEFI_BOOTLOADER:-${ROOT_DIR}/kernel/out/BOOTX64.EFI}"
 KERNEL="${UEFI_KERNEL:-${ROOT_DIR}/kernel/out/fadal-uefi.krn}"
+CA_BUNDLE="${UEFI_CA_BUNDLE:-${ROOT_DIR}/certs/mozilla-cacert-2026-12-03.pem}"
 SIZE_MIB="${UEFI_IMAGE_SIZE_MIB:-64}"
 FORCE=0
 
@@ -34,6 +36,7 @@ while [[ $# -gt 0 ]]; do
         --image) IMAGE="$2"; shift 2 ;;
         --bootloader) BOOTLOADER="$2"; shift 2 ;;
         --kernel) KERNEL="$2"; shift 2 ;;
+        --ca-bundle) CA_BUNDLE="$2"; shift 2 ;;
         --size-mib) SIZE_MIB="$2"; shift 2 ;;
         --force) FORCE=1; shift ;;
         -h|--help) usage ;;
@@ -62,6 +65,11 @@ fi
 if [[ ! -f "$KERNEL" ]]; then
     echo "error: UEFI kernel payload not found: $KERNEL" >&2
     echo "build or provide the kernel image with --kernel PATH" >&2
+    exit 1
+fi
+if [[ ! -f "$CA_BUNDLE" ]]; then
+    echo "error: CA bundle not found: $CA_BUNDLE" >&2
+    echo "provide --ca-bundle PATH or UEFI_CA_BUNDLE" >&2
     exit 1
 fi
 
@@ -101,7 +109,9 @@ mkfs.fat -F 32 -n FADAL_ESP --offset "$PARTITION_START" "$TMP_IMAGE" >/dev/null
 MTOOLS_IMAGE="${TMP_IMAGE}@@$((PARTITION_START * 512))"
 mmd -i "$MTOOLS_IMAGE" ::/EFI
 mmd -i "$MTOOLS_IMAGE" ::/EFI/BOOT
+mmd -i "$MTOOLS_IMAGE" ::/EFI/FADAL
 mcopy -i "$MTOOLS_IMAGE" "$BOOTLOADER" ::/EFI/BOOT/BOOTX64.EFI
+mcopy -i "$MTOOLS_IMAGE" "$CA_BUNDLE" ::/EFI/FADAL/CACERT.PEM
 mcopy -i "$MTOOLS_IMAGE" "$KERNEL" ::/FADAL.KRN
 
 mv -f "$TMP_IMAGE" "$IMAGE"
@@ -109,5 +119,6 @@ trap - EXIT
 
 printf '[uefi] image ready: %s\n' "$IMAGE"
 printf '[uefi] bootloader: EFI/BOOT/BOOTX64.EFI (%s bytes)\n' "$(stat -c '%s' "$BOOTLOADER")"
+printf '[uefi] CA bundle: EFI/FADAL/CACERT.PEM (%s bytes)\n' "$(stat -c '%s' "$CA_BUNDLE")"
 printf '[uefi] kernel: FADAL.KRN (%s bytes)\n' "$(stat -c '%s' "$KERNEL")"
 printf '[uefi] ESP starts at sector %s (%s bytes)\n' "$PARTITION_START" "$((PARTITION_START * 512))"

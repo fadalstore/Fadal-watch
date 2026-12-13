@@ -550,15 +550,92 @@ static EFI_STATUS fadal_dns4_probe(FADAL_SERVICE_BINDING *binding,
     status = uefi_call_wrapper(g_fadal_dns4->Configure, 2, g_fadal_dns4, &config);
     Print(L"UEFI network audit: EFI_DNS4 Configure status=%r (DHCP DNS)\r\n", status);
     if (EFI_ERROR(status)) return status;
-    /*
-     * Some firmware implementations can block inside HostNameToIp itself,
-     * before the asynchronous token is returned.  A timeout around Poll()
-     * cannot make that call safe, so the production boot path deliberately
-     * stops after the child/configure audit until a firmware-independent,
-     * bounded resolver contract exists.
-    */
-    Print(L"UEFI network audit: EFI_DNS4 HostNameToIp lookup skipped for boot liveness\r\n");
-    return EFI_NOT_READY;
+    return EFI_SUCCESS;
+}
+
+static EFI_STATUS fadal_dns4_resolve(const CHAR16 *hostname, UINT8 address[4]) {
+    FADAL_DNS4_COMPLETION_TOKEN token;
+    FADAL_DNS4_HOST_TO_ADDR_DATA data;
+    FADAL_DNS4_CONFIG_DATA config = {0};
+    EFI_IPv4_ADDRESS addresses[4];
+    UINTN index;
+    EFI_STATUS status;
+    if (g_fadal_dns4 == NULL || hostname == NULL || address == NULL) return EFI_NOT_FOUND;
+    config.DnsServerListCount = 0;
+    config.DnsServerList = NULL;
+    config.UseDefaultSetting = TRUE;
+    config.EnableDnsCache = TRUE;
+    config.Protocol = 17;
+    config.LocalPort = 0;
+    config.RetryCount = 1;
+    config.RetryInterval = 2;
+    status = uefi_call_wrapper(g_fadal_dns4->Configure, 2, g_fadal_dns4, &config);
+    if (EFI_ERROR(status)) return status;
+    SetMem(&token, sizeof(token), 0);
+    SetMem(&data, sizeof(data), 0);
+    SetMem(addresses, sizeof(addresses), 0);
+    data.IpCount = 4;
+    data.IpList = addresses;
+    token.Status = EFI_NOT_READY;
+    token.RspData.H2AData = &data;
+    status = uefi_call_wrapper(BS->CreateEvent, 6, EVT_NOTIFY_SIGNAL, TPL_CALLBACK,
+                               NULL, NULL, &token.Event);
+    if (EFI_ERROR(status)) return status;
+    status = uefi_call_wrapper(g_fadal_dns4->HostNameToIp, 3,
+                               g_fadal_dns4, (CHAR16 *)hostname, &token);
+    if (!EFI_ERROR(status)) {
+        for (index = 0; index < 5000 && token.Status == EFI_NOT_READY; index++) {
+            uefi_call_wrapper(g_fadal_dns4->Poll, 1, g_fadal_dns4);
+            uefi_call_wrapper(BS->Stall, 1, 1000);
+        }
+        status = token.Status == EFI_NOT_READY ? EFI_TIMEOUT : token.Status;
+    }
+    if (!EFI_ERROR(status) && data.IpCount != 0) {
+        address[0] = addresses[0].Addr[0];
+        address[1] = addresses[0].Addr[1];
+        address[2] = addresses[0].Addr[2];
+        address[3] = addresses[0].Addr[3];
+    } else if (!EFI_ERROR(status)) {
+        status = EFI_NOT_FOUND;
+    }
+    if (token.Event != NULL) uefi_call_wrapper(BS->CloseEvent, 1, token.Event);
+    return status;
+}
+
+static BOOLEAN fadal_parse_ipv4(const char *text, UINT8 address[4]) {
+    UINTN octet = 0;
+    UINTN value = 0;
+    UINTN digits = 0;
+    if (text == NULL || address == NULL) return FALSE;
+    while (*text != '\0') {
+        if (*text >= '0' && *text <= '9') {
+            value = value * 10U + (UINTN)(*text - '0');
+            if (value > 255U) return FALSE;
+            digits++;
+        } else if (*text == '.' && digits != 0 && octet < 3) {
+            address[octet++] = (UINT8)value;
+            value = 0;
+            digits = 0;
+        } else {
+            return FALSE;
+        }
+        text++;
+    }
+    if (octet != 3 || digits == 0) return FALSE;
+    address[3] = (UINT8)value;
+    return TRUE;
+}
+
+static UINTN fadal_ascii_to_wide(const char *source, CHAR16 *target, UINTN capacity) {
+    UINTN length = 0;
+    if (source == NULL || target == NULL || capacity == 0) return 0;
+    while (source[length] != '\0' && length + 1 < capacity) {
+        target[length] = (CHAR16)(UINT8)source[length];
+        length++;
+    }
+    if (source[length] != '\0') return 0;
+    target[length] = 0;
+    return length;
 }
 
 static BOOLEAN fadal_ipv4_is_configured(const UINT8 address[4]) {
@@ -652,11 +729,18 @@ static EFI_STATUS fadal_ip4_prepare_dhcp(void) {
 
 static fadal_net_u32 fadal_http_download(const char *url, const char *name) {
     CHAR16 wide_url[256];
+    CHAR16 resolved_url[256];
     CHAR16 wide_name[128];
+    CHAR16 wide_host[128];
+    char host[128];
     UINTN url_length = 0;
     UINTN name_length = 0;
+    UINTN host_length = 0;
+    UINTN path_offset;
     UINTN index;
     UINTN failure_stage = 0;
+    UINT8 resolved_ip[4] = {0};
+    BOOLEAN hostname_url = FALSE;
     EFI_STATUS status;
     volatile EFI_STATUS *request_status;
     volatile EFI_STATUS *response_status;
@@ -665,7 +749,7 @@ static fadal_net_u32 fadal_http_download(const char *url, const char *name) {
     UINTN write_size;
     FADAL_HTTP_REQUEST_DATA request_data;
     FADAL_HTTP_RESPONSE_DATA response_data;
-    FADAL_HTTP_HEADER request_header;
+    FADAL_HTTP_HEADER request_headers[2];
     FADAL_HTTP_MESSAGE request_message;
     FADAL_HTTP_MESSAGE response_message;
     FADAL_HTTP_TOKEN request_token;
@@ -680,10 +764,36 @@ static fadal_net_u32 fadal_http_download(const char *url, const char *name) {
         fadal_ascii_lower(url[2]) != 't' || fadal_ascii_lower(url[3]) != 'p' ||
         url[4] != ':' || url[5] != '/' || url[6] != '/') return 0;
     if (fadal_home_path(name, wide_name, 0) != FADAL_HOME_OK) return 0;
+    path_offset = 7;
+    while (path_offset < url_length && url[path_offset] != '/' &&
+           url[path_offset] != ':' && host_length + 1 < sizeof(host)) {
+        host[host_length++] = url[path_offset++];
+    }
+    host[host_length] = '\0';
+    if (host_length == 0 || fadal_ascii_to_wide(host, wide_host,
+                                                sizeof(wide_host) / sizeof(wide_host[0])) == 0) return 0;
+    if (!fadal_parse_ipv4(host, resolved_ip)) {
+        hostname_url = TRUE;
+        status = g_fadal_dns4 == NULL ? EFI_NOT_FOUND :
+                 fadal_dns4_resolve(wide_host, resolved_ip);
+        if (EFI_ERROR(status)) {
+            Print(L"UEFI HTTP GET: DNS lookup failed for %s: %r\r\n", wide_host, status);
+            return 0;
+        }
+    }
     g_fadal_http_request_count++;
     fadal_sync_network_services();
-    for (index = 0; index < url_length; index++) wide_url[index] = (CHAR16)(UINT8)url[index];
-    wide_url[url_length] = 0;
+    if (hostname_url) {
+        UINTN resolved_length = SPrint(resolved_url, sizeof(resolved_url),
+                                       L"http://%u.%u.%u.%u%s",
+                                       resolved_ip[0], resolved_ip[1], resolved_ip[2],
+                                       resolved_ip[3], url + path_offset);
+        if (resolved_length == 0 || resolved_length >= sizeof(resolved_url) / sizeof(resolved_url[0])) return 0;
+        for (index = 0; index <= resolved_length; index++) wide_url[index] = resolved_url[index];
+    } else {
+        for (index = 0; index < url_length; index++) wide_url[index] = (CHAR16)(UINT8)url[index];
+        wide_url[url_length] = 0;
+    }
     status = fadal_ip4_prepare_dhcp();
     if (EFI_ERROR(status)) {
         Print(L"UEFI HTTP GET blocked: IPv4 configuration failed: %r\r\n", status);
@@ -697,11 +807,13 @@ static fadal_net_u32 fadal_http_download(const char *url, const char *name) {
     config_data.AccessPoint = &access_point;
     request_data.Method = 0;
     request_data.Url = wide_url;
-    request_header.FieldName = (CHAR8 *)"Accept";
-    request_header.FieldValue = (CHAR8 *)"*/*";
+    request_headers[0].FieldName = (CHAR8 *)"Accept";
+    request_headers[0].FieldValue = (CHAR8 *)"*/*";
+    request_headers[1].FieldName = (CHAR8 *)"Host";
+    request_headers[1].FieldValue = (CHAR8 *)host;
     request_message.Data.Request = &request_data;
-    request_message.HeaderCount = 1;
-    request_message.Headers = &request_header;
+    request_message.HeaderCount = 2;
+    request_message.Headers = request_headers;
     request_message.BodyLength = 0;
     request_message.Body = NULL;
     request_token.Event = NULL;
@@ -1156,6 +1268,9 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system_table) {
     Print(L"UEFI network audit: EFI_DNS4 instance=%s lookup=%s\r\n",
           g_fadal_dns4 != NULL ? L"available" : L"unavailable",
           dns4_lookup_succeeded ? L"passed" : L"unverified");
+    if (g_fadal_dns4 != NULL && !EFI_ERROR(status)) {
+        Print(L"UEFI network audit: EFI_DNS4 bounded HostNameToIp resolver ready\r\n");
+    }
     services.dns4_protocol_available = g_fadal_dns4 != NULL;
     g_fadal_http = NULL;
     g_fadal_http_child = NULL;

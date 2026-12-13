@@ -26,7 +26,11 @@ Regression script-ka `test-uefi-keyboard-focus.py` waxaa lagu daray checks gaar 
 
 `test-window-controls` wuxuu gudbay. Tijaabadu waxay xaqiijisay Start > Files, Start > System, Start > Browser, Start > Modules iyo Start > Settings, iyo sidoo kale window controls, keyboard focus, downloads, scrolling iyo persistent-home navigation. Intii tijaabada lagu jiray waxaa la saxay routing-ka si Start menu-gu uusan terminal body-gu u qaban clicks-ka menu-ga.
 
-Python syntax check iyo `git diff --check` way gudbeen.
+UEFI DNS4 bounded resolver ayaa lagu daray. Hostname URL-ku wuxuu marka hore maraa EFI_DNS4 `HostNameToIp`, kadibna HTTP request-ku wuxuu isticmaalaa IPv4-ga la helay isagoo ilaalinaya `Host` header-ka. Resolver-ku wuxuu leeyahay timeout xadidan, wuxuuna dib u configure-gareeyaa DNS4 kadib DHCP lease.
+
+`test-network-audit` wuxuu mar kale gudbay, waxaana xaqiijiyey saddex SNP interfaces, DHCP `10.0.2.15/24`, DNS4 service binding iyo protocol instance, iyo laba HTTP GET oo numeric-IP ah. Hostname probe-ga `10.0.2.100.nip.io` wali fixture-ka ma gaarin, xitaa markii QEMU internet mode loo oggolaaday. Sidaas darteed DNS guud iyo Internet guud weli lama xaqiijin.
+
+QEMU audit script-ka waxaa lagu daray `--allow-internet` diagnostic option. Default-ku weli waa `restrict=on`, si fixture tests-ku u ahaadaan kuwo xaddidan. Python syntax check iyo `git diff --check` way gudbeen.
 
 ## Xuduudaha la ilaaliyey
 

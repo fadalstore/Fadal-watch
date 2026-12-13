@@ -115,6 +115,8 @@ def main() -> int:
                         default="e1000")
     parser.add_argument("--virtio-rng", action="store_true")
     parser.add_argument("--disable-option-rom", action="store_true")
+    parser.add_argument("--allow-internet", action="store_true",
+                        help="allow QEMU user networking beyond the local fixture for DNS testing")
     parser.add_argument("--hostname-url", default="",
                         help="optional hostname URL for a separate fixture probe; failures remain unverified")
     parser.add_argument("--screenshot", type=Path,
@@ -148,7 +150,7 @@ def main() -> int:
         debug_log = temp / "debugcon.log"
         fixture_log = temp / "http-fixture.log"
         network_backend = (
-            "user,id=net0,restrict=on,"
+            f"user,id=net0,restrict={'off' if args.allow_internet else 'on'},"
             "guestfwd=tcp:10.0.2.100:80-cmd:/usr/bin/python3 "
             f"{args.http_fixture.resolve()}"
         )
@@ -229,9 +231,11 @@ def main() -> int:
             if dns4_binding_available and dns4_child_status == "not reported":
                 raise RuntimeError("DNS4 Service Binding was present but CreateChild status was not reported")
             if (dns4_binding_available and dns4_configure_status == "Success" and
+                    "UEFI network audit: EFI_DNS4 bounded HostNameToIp resolver ready"
+                    not in serial and
                     "UEFI network audit: EFI_DNS4 HostNameToIp lookup skipped for boot liveness"
                     not in serial):
-                raise RuntimeError("DNS4 probe did not report its boot-liveness lookup guard")
+                raise RuntimeError("DNS4 probe did not report a bounded resolver state")
 
             mouse = [640, 400]
             click_mouse(process, mouse, 640, 400)

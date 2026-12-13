@@ -19,6 +19,7 @@ BOOT_EFI ?= $(OUT)/BOOTX64.EFI
 PAYLOAD_C ?= payload.c
 PAYLOAD_LD ?= payload.ld
 PAYLOAD_OBJ := $(OUT)/payload.o
+TLS_FOUNDATION_OBJ := $(OUT)/tls_foundation.o
 PAYLOAD_ELF := $(OUT)/fadal64.elf
 PAYLOAD_BIN ?= $(OUT)/fadal-uefi.krn
 PATCH_HEADER ?= ../../tools/patch-fadal64-header.py
@@ -39,6 +40,7 @@ TERMINAL_TAIL_SCREEN ?= $(OUT)/terminal-tail.ppm
 WINDOW_CONTROLS_SCREEN ?= $(OUT)/window-controls.ppm
 WINDOW_RESIZE_SCREEN ?= $(OUT)/window-resize.ppm
 QEMU ?= qemu-system-x86_64
+HOST_CC ?= cc
 OVMF_CODE ?= /usr/share/OVMF/OVMF_CODE_4M.fd
 OVMF_VARS ?= /usr/share/OVMF/OVMF_VARS_4M.fd
 
@@ -82,11 +84,19 @@ OBJCOPY_FLAGS := \
 .PHONY: all check check-toolchain payload image page-protection-efi \
 	test-page-protection test-keyboard-focus test-terminal-input test-terminal-selection \
 	test-terminal-completion test-window-controls test-launcher-cards test-window-resize \
-	test-persistent-home test-network-audit clean help
+	test-persistent-home test-network-audit test-tls-foundation clean help
+
+TLS_FOUNDATION_TEST := $(OUT)/tls_foundation_test
 
 all: $(BOOT_EFI)
 
 payload: $(PAYLOAD_BIN)
+
+$(TLS_FOUNDATION_TEST): tls_foundation_test.c tls_foundation.c tls_foundation.h net.h | $(OUT)
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -I. tls_foundation_test.c tls_foundation.c -o $@
+
+test-tls-foundation: $(TLS_FOUNDATION_TEST)
+	$(TLS_FOUNDATION_TEST)
 
 $(OUT):
 	mkdir -p $@
@@ -131,9 +141,13 @@ $(PAYLOAD_OBJ): $(PAYLOAD_C) net.h | $(OUT)
 	$(CC) -O2 -ffreestanding -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
 		-fno-unwind-tables -mno-red-zone -m64 -Wall -Wextra -Werror -c -o $@ $<
 
-$(PAYLOAD_ELF): $(PAYLOAD_OBJ) $(PAYLOAD_LD) | $(OUT)
+$(TLS_FOUNDATION_OBJ): tls_foundation.c tls_foundation.h net.h | $(OUT)
+	$(CC) -O2 -ffreestanding -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
+		-fno-unwind-tables -mno-red-zone -m64 -Wall -Wextra -Werror -c -o $@ $<
+
+$(PAYLOAD_ELF): $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ) $(PAYLOAD_LD) | $(OUT)
 	$(LD) -nostdlib -z max-page-size=0x1000 -z common-page-size=0x1000 \
-		-T $(PAYLOAD_LD) -o $@ $(PAYLOAD_OBJ)
+		-T $(PAYLOAD_LD) -o $@ $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ)
 
 $(PAYLOAD_BIN): $(PAYLOAD_ELF) $(PATCH_HEADER)
 	$(OBJCOPY) -O binary $< $@
@@ -321,6 +335,7 @@ help:
 	@echo "make test-window-resize   test terminal edge/corner resize with QEMU/OVMF"
 	@echo "make test-persistent-home test ESP-backed home files across a QEMU/OVMF reboot"
 	@echo "make test-network-audit test UEFI SNP/HTTP capability reporting with QEMU/OVMF"
+	@echo "make test-tls-foundation test SHA-256/HKDF TLS foundation vectors"
 	@echo "EFI_INC=... EFI_CRT=... EFI_LDSCRIPT=... EFI_LIBDIR=... override GNU-EFI paths"
 
 clean:

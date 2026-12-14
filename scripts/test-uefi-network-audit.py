@@ -387,6 +387,14 @@ def main() -> int:
                                        if "UEFI DNS4 HostNameToIp" in line]
                     if dns_diagnostics:
                         print("Hostname DNS4 diagnostics: " + " | ".join(dns_diagnostics[-3:]))
+                    http_diagnostics = [line.strip() for line in final_serial.splitlines()
+                                       if "UEFI HTTP GET:" in line]
+                    if http_diagnostics:
+                        print("Hostname HTTP trace: " + " | ".join(http_diagnostics[-8:]))
+                    dns_resolve_diagnostics = [line.strip() for line in final_serial.splitlines()
+                                              if "UEFI DNS4 resolve" in line]
+                    if dns_resolve_diagnostics:
+                        print("Hostname DNS4 resolve trace: " + " | ".join(dns_resolve_diagnostics[-8:]))
             else:
                 print("NOTE: the GET used a numeric address; DNS, Internet access, and HTTPS/TLS remain unverified.")
             print(f"System panel capture: {args.screenshot.resolve()}")

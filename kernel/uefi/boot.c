@@ -506,6 +506,11 @@ static VOID EFIAPI fadal_http_event_notify(EFI_EVENT event, VOID *context) {
     if (event == g_fadal_http_response_event) g_fadal_http_response_done = TRUE;
 }
 
+static VOID EFIAPI fadal_dns_event_notify(EFI_EVENT event, VOID *context) {
+    (void)event;
+    if (context != NULL) *(BOOLEAN *)context = TRUE;
+}
+
 static UINTN fadal_protocol_handle_count(EFI_GUID *protocol_guid) {
     EFI_HANDLE *handles = NULL;
     UINTN count = 0;
@@ -560,6 +565,7 @@ static EFI_STATUS fadal_dns4_resolve(const CHAR16 *hostname, UINT8 address[4]) {
     EFI_IPv4_ADDRESS addresses[4];
     UINTN index;
     EFI_STATUS status;
+    volatile BOOLEAN dns_done = FALSE;
     if (g_fadal_dns4 == NULL || hostname == NULL || address == NULL) {
         Print(L"UEFI DNS4 HostNameToIp unavailable: protocol=%p hostname=%p address=%p\r\n",
               g_fadal_dns4, hostname, address);
@@ -574,6 +580,7 @@ static EFI_STATUS fadal_dns4_resolve(const CHAR16 *hostname, UINT8 address[4]) {
     config.RetryCount = 1;
     config.RetryInterval = 2;
     status = uefi_call_wrapper(g_fadal_dns4->Configure, 2, g_fadal_dns4, &config);
+    Print(L"UEFI DNS4 resolve Configure status=%r\r\n", status);
     if (EFI_ERROR(status)) return status;
     SetMem(&token, sizeof(token), 0);
     SetMem(&data, sizeof(data), 0);
@@ -581,23 +588,24 @@ static EFI_STATUS fadal_dns4_resolve(const CHAR16 *hostname, UINT8 address[4]) {
     data.IpCount = 4;
     data.IpList = addresses;
     token.Status = EFI_NOT_READY;
-    token.RetryCount = 1;
-    token.RetryInterval = 2;
     token.RspData.H2AData = &data;
-    status = uefi_call_wrapper(BS->CreateEvent, 6, EVT_NOTIFY_SIGNAL, TPL_CALLBACK,
-                               NULL, NULL, &token.Event);
+    status = uefi_call_wrapper(BS->CreateEvent, 6, EVT_NOTIFY_SIGNAL, TPL_NOTIFY,
+                               fadal_dns_event_notify, (VOID *)&dns_done, &token.Event);
+    Print(L"UEFI DNS4 resolve CreateEvent status=%r\r\n", status);
     if (EFI_ERROR(status)) return status;
     status = uefi_call_wrapper(g_fadal_dns4->HostNameToIp, 3,
                                g_fadal_dns4, (CHAR16 *)hostname, &token);
     Print(L"UEFI DNS4 HostNameToIp submit status=%r\r\n", status);
     if (!EFI_ERROR(status)) {
-        for (index = 0; index < 5000 && token.Status == EFI_NOT_READY; index++) {
+        for (index = 0; index < 10000 && !dns_done; index++) {
             uefi_call_wrapper(g_fadal_dns4->Poll, 1, g_fadal_dns4);
             uefi_call_wrapper(BS->Stall, 1, 1000);
         }
-        status = token.Status == EFI_NOT_READY ? EFI_TIMEOUT : token.Status;
-        Print(L"UEFI DNS4 HostNameToIp completion status=%r ip_count=%u\r\n",
-              status, data.IpCount);
+        status = !dns_done ? EFI_TIMEOUT : token.Status;
+        Print(L"UEFI DNS4 HostNameToIp completion status=%r ip_count=%u done=%u ip0=%u.%u.%u.%u\r\n",
+              status, data.IpCount, dns_done ? 1U : 0U,
+              addresses[0].Addr[0], addresses[0].Addr[1],
+              addresses[0].Addr[2], addresses[0].Addr[3]);
     }
     if (!EFI_ERROR(status) && data.IpCount != 0) {
         address[0] = addresses[0].Addr[0];

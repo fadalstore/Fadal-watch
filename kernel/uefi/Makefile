@@ -20,6 +20,7 @@ PAYLOAD_C ?= payload.c
 PAYLOAD_LD ?= payload.ld
 PAYLOAD_OBJ := $(OUT)/payload.o
 TLS_FOUNDATION_OBJ := $(OUT)/tls_foundation.o
+TLS12_OBJ := $(OUT)/tls12.o
 X509_DER_OBJ := $(OUT)/x509_der.o
 RSA2048_OBJ := $(OUT)/rsa2048.o
 PAYLOAD_ELF := $(OUT)/fadal64.elf
@@ -86,9 +87,10 @@ OBJCOPY_FLAGS := \
 .PHONY: all check check-toolchain payload image page-protection-efi \
 	test-page-protection test-keyboard-focus test-terminal-input test-terminal-selection \
 	test-terminal-completion test-window-controls test-launcher-cards test-window-resize \
-		 test-persistent-home test-network-audit test-tls-foundation test-x509-der test-rsa2048 clean help
+		 test-persistent-home test-network-audit test-tls-foundation test-tls12 test-x509-der test-rsa2048 clean help
 
 TLS_FOUNDATION_TEST := $(OUT)/tls_foundation_test
+TLS12_TEST := $(OUT)/tls12_test
 X509_DER_TEST := $(OUT)/x509_der_test
 RSA2048_TEST := $(OUT)/rsa2048_test
 
@@ -101,6 +103,12 @@ $(TLS_FOUNDATION_TEST): tls_foundation_test.c tls_foundation.c tls_foundation.h 
 
 test-tls-foundation: $(TLS_FOUNDATION_TEST)
 	$(TLS_FOUNDATION_TEST)
+
+$(TLS12_TEST): tls12_test.c tls12.c tls12.h tls_foundation.c tls_foundation.h net.h | $(OUT)
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -I. tls12_test.c tls12.c tls_foundation.c -o $@
+
+test-tls12: $(TLS12_TEST)
+	$(TLS12_TEST)
 
 $(X509_DER_TEST): x509_der_test.c x509_der.c x509_der.h net.h | $(OUT)
 	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -I. x509_der_test.c x509_der.c -o $@
@@ -161,6 +169,10 @@ $(TLS_FOUNDATION_OBJ): tls_foundation.c tls_foundation.h net.h | $(OUT)
 	$(CC) -O2 -ffreestanding -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
 		-fno-unwind-tables -mno-red-zone -m64 -Wall -Wextra -Werror -c -o $@ $<
 
+$(TLS12_OBJ): tls12.c tls12.h tls_foundation.h net.h | $(OUT)
+	$(CC) -O2 -ffreestanding -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
+		-fno-unwind-tables -mno-red-zone -m64 -Wall -Wextra -Werror -c -o $@ $<
+
 $(X509_DER_OBJ): x509_der.c x509_der.h net.h | $(OUT)
 	$(CC) -O2 -ffreestanding -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
 		-fno-unwind-tables -mno-red-zone -m64 -Wall -Wextra -Werror -c -o $@ $<
@@ -169,9 +181,9 @@ $(RSA2048_OBJ): rsa2048.c rsa2048.h net.h | $(OUT)
 	$(CC) -O2 -ffreestanding -fPIC -fno-stack-protector -fno-asynchronous-unwind-tables \
 		-fno-unwind-tables -mno-red-zone -m64 -Wall -Wextra -Werror -c -o $@ $<
 
-$(PAYLOAD_ELF): $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ) $(X509_DER_OBJ) $(RSA2048_OBJ) $(PAYLOAD_LD) | $(OUT)
+$(PAYLOAD_ELF): $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ) $(TLS12_OBJ) $(X509_DER_OBJ) $(RSA2048_OBJ) $(PAYLOAD_LD) | $(OUT)
 	$(LD) -nostdlib -z max-page-size=0x1000 -z common-page-size=0x1000 \
-		-T $(PAYLOAD_LD) -o $@ $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ) $(X509_DER_OBJ) $(RSA2048_OBJ)
+		-T $(PAYLOAD_LD) -o $@ $(PAYLOAD_OBJ) $(TLS_FOUNDATION_OBJ) $(TLS12_OBJ) $(X509_DER_OBJ) $(RSA2048_OBJ)
 
 $(PAYLOAD_BIN): $(PAYLOAD_ELF) $(PATCH_HEADER)
 	$(OBJCOPY) -O binary $< $@
@@ -359,7 +371,8 @@ help:
 	@echo "make test-window-resize   test terminal edge/corner resize with QEMU/OVMF"
 	@echo "make test-persistent-home test ESP-backed home files across a QEMU/OVMF reboot"
 	@echo "make test-network-audit test UEFI SNP/HTTP capability reporting with QEMU/OVMF"
-	@echo "make test-tls-foundation test SHA-256/HKDF TLS foundation vectors"
+		@echo "make test-tls-foundation test SHA-256/HKDF TLS foundation vectors"
+		@echo "make test-tls12 test TLS 1.2 SHA-256 PRF vector"
 	@echo "make test-x509-der test bounded ASN.1 DER/X.509 shape validation"
 	@echo "make test-rsa2048 test RSA-2048 PKCS#1 v1.5 SHA-256 verification"
 	@echo "EFI_INC=... EFI_CRT=... EFI_LDSCRIPT=... EFI_LIBDIR=... override GNU-EFI paths"

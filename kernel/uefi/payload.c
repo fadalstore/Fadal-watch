@@ -1060,6 +1060,8 @@ static void desktop_app_render(void) {
         fb_text(left + 24, top + 58, "LOCATION", 0x007ed6a7, 1);
         fb_text(left + 24, top + 76, files_browser_path, 0x00d8eaff, 1);
         fb_text(left + 24, top + 104, "[UP]", 0x008dc5ff, 1);
+        fb_text(left + 82, top + 104, "[NEW FOLDER]", 0x008dc5ff, 1);
+        fb_text(left + 190, top + 104, "[NEW FILE]", 0x008dc5ff, 1);
         if (files_browser_status != FADAL_HOME_OK) {
             fb_text(left + 24, top + 140,
                     files_browser_status == FADAL_HOME_TOO_LARGE ?
@@ -1777,7 +1779,15 @@ static void desktop_handle_mouse(const fadal_event *event) {
             desktop_status = "START MENU OPEN";
         } else if (desktop_app == APP_FILES &&
                    mouse_x >= app_left + 12 && mouse_x < app_left + app_width - 12) {
-            files_browser_click(mouse_y);
+            if (mouse_y >= app_top + 100 && mouse_y < app_top + 126 &&
+                mouse_x >= app_left + 70 && mouse_x < app_left + 180) {
+                files_browser_create_folder();
+            } else if (mouse_y >= app_top + 100 && mouse_y < app_top + 126 &&
+                       mouse_x >= app_left + 180 && mouse_x < app_left + 290) {
+                files_browser_create_file();
+            } else {
+                files_browser_click(mouse_y);
+            }
         } else if (desktop_app == APP_BROWSER) {
             if (mouse_x >= app_left + 18 && mouse_x < app_left + app_width - 18 &&
                 mouse_y >= app_top + 70 && mouse_y < app_top + 100) {

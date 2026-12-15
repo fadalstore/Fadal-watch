@@ -560,9 +560,8 @@ static EFI_STATUS fadal_dns4_probe(FADAL_SERVICE_BINDING *binding,
 
 static EFI_STATUS fadal_dns4_resolve(const CHAR16 *hostname, UINT8 address[4]) {
     FADAL_DNS4_COMPLETION_TOKEN token;
-    FADAL_DNS4_HOST_TO_ADDR_DATA data;
     FADAL_DNS4_CONFIG_DATA config = {0};
-    EFI_IPv4_ADDRESS addresses[4];
+    FADAL_DNS4_HOST_TO_ADDR_DATA *data;
     UINTN index;
     EFI_STATUS status;
     volatile BOOLEAN dns_done = FALSE;
@@ -583,12 +582,7 @@ static EFI_STATUS fadal_dns4_resolve(const CHAR16 *hostname, UINT8 address[4]) {
     Print(L"UEFI DNS4 resolve Configure status=%r\r\n", status);
     if (EFI_ERROR(status)) return status;
     SetMem(&token, sizeof(token), 0);
-    SetMem(&data, sizeof(data), 0);
-    SetMem(addresses, sizeof(addresses), 0);
-    data.IpCount = 4;
-    data.IpList = addresses;
     token.Status = EFI_NOT_READY;
-    token.RspData.H2AData = &data;
     status = uefi_call_wrapper(BS->CreateEvent, 6, EVT_NOTIFY_SIGNAL, TPL_NOTIFY,
                                fadal_dns_event_notify, (VOID *)&dns_done, &token.Event);
     Print(L"UEFI DNS4 resolve CreateEvent status=%r\r\n", status);
@@ -598,23 +592,30 @@ static EFI_STATUS fadal_dns4_resolve(const CHAR16 *hostname, UINT8 address[4]) {
     Print(L"UEFI DNS4 HostNameToIp submit status=%r\r\n", status);
     if (!EFI_ERROR(status)) {
         for (index = 0; index < 10000 && !dns_done; index++) {
-            uefi_call_wrapper(g_fadal_dns4->Poll, 1, g_fadal_dns4);
+            status = uefi_call_wrapper(g_fadal_dns4->Poll, 1, g_fadal_dns4);
+            if (EFI_ERROR(status) && index < 3) {
+                Print(L"UEFI DNS4 Poll status=%r\r\n", status);
+            }
             uefi_call_wrapper(BS->Stall, 1, 1000);
         }
         status = !dns_done ? EFI_TIMEOUT : token.Status;
-        Print(L"UEFI DNS4 HostNameToIp completion status=%r ip_count=%u done=%u ip0=%u.%u.%u.%u\r\n",
-              status, data.IpCount, dns_done ? 1U : 0U,
-              addresses[0].Addr[0], addresses[0].Addr[1],
-              addresses[0].Addr[2], addresses[0].Addr[3]);
+        data = token.RspData.H2AData;
+        Print(L"UEFI DNS4 HostNameToIp completion status=%r data=%p ip_count=%u done=%u\r\n",
+              status, data, data == NULL ? 0U : data->IpCount, dns_done ? 1U : 0U);
     }
-    if (!EFI_ERROR(status) && data.IpCount != 0) {
-        address[0] = addresses[0].Addr[0];
-        address[1] = addresses[0].Addr[1];
-        address[2] = addresses[0].Addr[2];
-        address[3] = addresses[0].Addr[3];
+    data = token.RspData.H2AData;
+    if (!EFI_ERROR(status) && data != NULL && data->IpCount != 0 && data->IpList != NULL) {
+        address[0] = data->IpList[0].Addr[0];
+        address[1] = data->IpList[0].Addr[1];
+        address[2] = data->IpList[0].Addr[2];
+        address[3] = data->IpList[0].Addr[3];
     } else if (!EFI_ERROR(status)) {
         status = EFI_NOT_FOUND;
     }
+    if (data != NULL && data->IpList != NULL) {
+        uefi_call_wrapper(BS->FreePool, 1, data->IpList);
+    }
+    if (data != NULL) uefi_call_wrapper(BS->FreePool, 1, data);
     if (token.Event != NULL) uefi_call_wrapper(BS->CloseEvent, 1, token.Event);
     return status;
 }

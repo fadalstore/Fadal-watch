@@ -1,6 +1,12 @@
-# FadalOS iOS/UTM Package
+# FadalOS iOS/UTM Package — Phase 2.50
 
 This package contains two separate UTM QEMU-emulation profiles for **FadalWatch**: the x86_64 UEFI graphical environment and the 32-bit BIOS kernel. Both are intended for import into UTM and **UTM SE** on iOS or macOS. On ARM iPhone/iPad hardware, choose **Emulate**, not **Virtualize**; UTM SE does not provide hardware virtualization or JIT.
+
+This is a complete FadalOS emulator update, not a Linux distribution or Linux
+userspace. FadalOS boots its own freestanding Fadal64/BIOS code, its own
+desktop, Terminal, Files manager, networking path and filesystem layer. Linux
+tools may build the project on the host, but no Linux kernel, Ubuntu rootfs or
+host userspace is booted inside either UTM profile.
 
 The default desktop profile is `FadalWatch-UEFI.utm`. Its 64 MiB raw image contains `EFI/BOOT/BOOTX64.EFI` and `FADAL.KRN`. After boot, the FadalOS console appears on the UTM serial terminal:
 

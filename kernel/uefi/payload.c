@@ -216,6 +216,8 @@ static void fb_line(u32 x0, u32 y0, u32 x1, u32 y1, u32 color);
 static u32 f_length(const char *text);
 static void files_browser_refresh(void);
 static void files_browser_click(u32 mouse_y);
+static void files_browser_create_folder(void);
+static void files_browser_create_file(void);
 static void browser_navigate(void);
 static void browser_download(void);
 static void browser_open_downloads(void);
@@ -1109,7 +1111,7 @@ static void desktop_app_render(void) {
             }
         } else {
             fb_text(left + 24, top + height - 18,
-                    "UP/DOWN SCROLL - HOME/END JUMP - ENTER OPEN - BACKSPACE UP - ESC CLOSE",
+                    "N NEW FOLDER - F NEW FILE - ENTER OPEN - BACKSPACE UP - ESC CLOSE",
                     0x0097aac8, 1);
         }
     } else if (desktop_app == APP_SYSTEM) {
@@ -2225,6 +2227,39 @@ static void files_browser_refresh(void) {
     files_browser_scroll = 0;
 }
 
+static int files_browser_child_path(const char *child, char *output, u32 capacity) {
+    u32 length = f_length(files_browser_path);
+    u32 child_length = f_length(child);
+    u32 index;
+    if (length + 1U + child_length + 1U >= capacity) return 0;
+    for (index = 0; index < length; index++) output[index] = files_browser_path[index];
+    if (length == 0 || output[length - 1U] != '/') output[length++] = '/';
+    for (index = 0; index < child_length; index++) output[length++] = child[index];
+    output[length] = '\0';
+    return 1;
+}
+
+static void files_browser_create_folder(void) {
+    char path[SHELL_PATH_MAX];
+    fadal_net_u32 result;
+    if (desktop_services == NULL || desktop_services->home_mkdir == NULL ||
+        !files_browser_child_path("New Folder", path, sizeof(path))) return;
+    result = desktop_services->home_mkdir(path + 11);
+    desktop_status = result == FADAL_HOME_OK || result == FADAL_HOME_ALREADY_EXISTS ?
+                     "NEW FOLDER READY" : "COULD NOT CREATE FOLDER";
+    files_browser_refresh();
+}
+
+static void files_browser_create_file(void) {
+    char path[SHELL_PATH_MAX];
+    fadal_net_u32 result;
+    if (desktop_services == NULL || desktop_services->home_write == NULL ||
+        !files_browser_child_path("New File.txt", path, sizeof(path))) return;
+    result = desktop_services->home_write(path + 11, "", 0);
+    desktop_status = result == FADAL_HOME_OK ? "NEW FILE READY" : "COULD NOT CREATE FILE";
+    files_browser_refresh();
+}
+
 static void files_browser_click(u32 y) {
     u32 left;
     u32 top;
@@ -2459,6 +2494,29 @@ static void home_write_command(char *arguments) {
     else if (result == FADAL_HOME_INVALID_NAME) console_write("write: invalid filename\r\n");
     else if (result == FADAL_HOME_TOO_LARGE) console_write("write: file exceeds 4096 bytes\r\n");
     else console_write("write: could not save file\r\n");
+}
+
+static void home_touch_command(const char *argument) {
+    char path[SHELL_PATH_MAX];
+    const char *name;
+    fadal_net_u32 result;
+    if (argument == NULL || argument[0] == '\0' || !shell_normalize_path(argument, path, sizeof(path))) {
+        console_write("touch: usage touch PATH\r\n");
+        return;
+    }
+    if (!f_starts(path, "/home/root/")) {
+        console_write("touch: only /home/root is writable\r\n");
+        return;
+    }
+    if (desktop_services == NULL || desktop_services->home_write == NULL) {
+        console_write("touch: persistent home unavailable\r\n");
+        return;
+    }
+    name = path + 11;
+    result = desktop_services->home_write(name, "", 0);
+    if (result == FADAL_HOME_OK) console_write("touch: file created in /home/root\r\n");
+    else if (result == FADAL_HOME_IS_DIRECTORY) console_write("touch: path is a directory\r\n");
+    else console_write("touch: could not create file\r\n");
 }
 
 static void home_delete_command(const char *argument) {
@@ -2722,7 +2780,11 @@ static int desktop_handle_keyboard(const fadal_event *event) {
             (void)left;
             (void)width;
             (void)height;
-            if (value == KEY_UP && files_browser_cursor != 0) {
+            if (value == 'n' || value == 'N') {
+                files_browser_create_folder();
+            } else if (value == 'f' || value == 'F') {
+                files_browser_create_file();
+            } else if (value == KEY_UP && files_browser_cursor != 0) {
                 files_browser_cursor--;
                 if (files_browser_cursor < files_browser_scroll)
                     files_browser_scroll = files_browser_cursor;
@@ -2824,7 +2886,7 @@ static u8 serial_getc(void) {
 
 static void terminal_complete_command(char *line, u32 *length, u32 *cursor) {
     static const char commands[][10] = {
-        "help", "clear", "pwd", "ls", "cd", "cat", "write", "mkdir", "rm",
+        "help", "clear", "pwd", "ls", "cd", "cat", "write", "touch", "mkdir", "rm",
         "whoami", "id", "uname", "fscan", "user", "drivers", "net", "download",
         "restart", "reboot", "shutdown", "poweroff", "exit", "history", "fadal",
         "version", "modules", "home", "focus", "close", "restore", "open",
@@ -2894,7 +2956,7 @@ static void terminal_history_print(void) {
 static void terminal_print_help(int somali) {
     if (somali != 0)
         console_write("Amarrada FadalOS ee Af-Soomaaliga:\r\n");
-    console_write("commands: help clear pwd ls cd cat write mkdir rm whoami id uname fscan user drivers net (summary/help) download restart reboot shutdown poweroff exit history\r\n");
+    console_write("commands: help clear pwd ls cd cat write touch mkdir rm whoami id uname fscan user drivers net (summary/help) download restart reboot shutdown poweroff exit history\r\n");
     console_write("Fadal: fadal version modules net home focus close restore reboot\r\n");
     console_write("Aliases: fv fm fn fh ff fc fr frb\r\n");
     console_write("Somali: caawi nadiifi xogta furan [app] xir dibubilow shaqo isku-xir\r\n");
@@ -3221,6 +3283,10 @@ static void run_command(char *line) {
         }
     } else if (f_starts(line, "write ")) {
         home_write_command(line + 6);
+    } else if (f_streq(line, "touch")) {
+        home_touch_command(NULL);
+    } else if (f_starts(line, "touch ")) {
+        home_touch_command(line + 6);
     } else if (f_streq(line, "mkdir")) {
         home_mkdir_command(NULL);
     } else if (f_starts(line, "mkdir ")) {
